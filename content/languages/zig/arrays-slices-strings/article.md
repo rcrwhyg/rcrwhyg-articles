@@ -15,31 +15,49 @@ status: draft
 
 # Zig 数组、切片与字符串
 
-这篇文章基于 Zig 0.17.1。数组、切片、字符串在 Zig 里常常被一起讲，因为它们都指向同一段连续内存，但语义完全不同。把它们的关系弄清楚后，很多 API 的设计也会变得自然。
+这篇文章基于 Zig 0.17.1。数组、切片、字符串在 Zig 里经常被一起讲，因为它们都指向“连续内存”，但语义不同。看清这三层关系，很多 API 的设计也会变得自然。
 
-## 心智模型
+## 一张地图
 
-Zig 里三种连续数据结构可以这样理解：
+这三者不是平行体系，而是一条从“编译期确定大小”到“运行时动态长度”的连续谱：
 
-- **数组**：长度是类型的一部分。`[4]u8` 和 `[5]u8` 是两个不同的类型。
-- **切片**：运行时长度加数据指针。`[]u8` 是可变切片，`[]const u8` 是不可变切片。
-- **字符串**：没有独立的 `String` 类型。字符串就是字节序列，最常见的是 `[]const u8`。
+- **数组**：`[N]T`，长度是类型的一部分。
+- **切片**：`[]T` 或 `[]const T`，运行时是 `(pointer, length)`。
+- **字符串**：没有独立的 `String` 类型，本质上是字节序列，常见形式是 `[]const u8`。
 
-数组适合长度编译期已知的数据；切片适合跨越函数边界传递连续数据；字符串则应该一直按“字节”和“编码”来理解。
+和 C 交互时还会遇到两类指针：
 
-## 数组
+- `[*]T`：知道元素类型，但不知道长度的 many-item pointer。
+- `[*:0]T`：以 `0` 结尾的 many-item pointer，常用于 C 字符串。
 
-数组的长度写在类型里。下面这个示例可以先粗略看一下，后面有完整代码。
+数组适合编译期长度已知的数据；切片适合跨函数传递连续数据；字符串则应该一直按“字节”和“编码”来理解。
+
+## 数组：长度在类型里
+
+下面这些不是同一个类型：
 
 ```zig
-const bytes: [4]u8 = .{ 1, 2, 3, 4 };
-const grid: [2][3]u8 = .{
-    .{ 1, 2, 3 },
-    .{ 4, 5, 6 },
-};
+const a: [4]u8 = .{ 1, 2, 3, 4 };
+const b: [5]u8 = .{ 1, 2, 3, 4, 5 };
+const c: [4]u16 = .{ 1, 2, 3, 4 };
 ```
 
-因为长度属于类型，所以 `[4]u8` 不能赋给 `[5]u8`，也不能在运行时随意改变长度。数组是值类型，赋值时会复制。
+数组是值类型，赋值时会复制：
+
+```zig
+var source = [_]u8{ 1, 2, 3, 4 };
+var copied = source;
+source[0] = 99;
+
+// copied[0] 仍然是 1。
+```
+
+如果要共享同一段内存，要先得到切片或指针：
+
+```zig
+const view: []const u8 = source[0..2];
+const ptr: *const [4]u8 = &source;
+```
 
 完整示例见 `examples/array.zig`：
 
@@ -47,18 +65,17 @@ const grid: [2][3]u8 = .{
 zig run examples/array.zig
 ```
 
-它展示几件事：
+这里有一个小细节：`std.mem.eql` 接收切片，所以比较数组时经常写成：
 
-- 数组的 `len` 是编译期能看到的。
-- 二维数组只是元素本身也是数组的数组。
-- `std.mem.eql` 可以比较两个数组的内容。
-- 哨兵数组 `[N:0]u8` 主要用于 C 交互。
+```zig
+std.mem.eql(u8, &bytes, &copy)
+```
 
-这里有一个小陷阱：`std.mem.eql` 接收的是切片，所以从数组构造切片时常常要显式写成 `std.mem.eql(u8, &bytes, &copy)`。数组长度是类型的一部分，而切片的长度是运行时值。
+数组长度是类型的一部分，切片长度是运行时值，这个差别会在 API 调用时体现出来。
 
-## 切片
+## 切片：运行时的 `(pointer, length)`
 
-切片是运行时的 `(pointer, length)`。它不拥有内存，只是借用某段内存的视图。
+切片不拥有内存，只是借用某段内存的视图：
 
 ```zig
 var numbers = [_]u32{ 10, 20, 30, 40, 50 };
@@ -66,14 +83,19 @@ const first_two = numbers[0..2];
 const rest = numbers[2..];
 ```
 
-`first_two` 的类型是 `[]u32`，`rest` 的类型也是 `[]u32`。切片自身只有指针和长度，改变 `numbers` 里的元素会通过切片看到。
+`first_two` 的类型是 `[]u32`，`rest` 的类型也是 `[]u32`。它们都指向 `numbers` 的底层内存，所以修改 `numbers` 里的元素会通过切片看到。
 
 `const` 在切片上有两个位置：
 
-- `[]const T`：切片指向的数据不可修改。
-- `const []T`：切片变量本身不能重新指向其他数据，但切片内的数据仍可修改。
+```zig
+// 数据不可修改，但 read_only 可以重新指向别处。
+var read_only: []const u32 = numbers[0..2];
 
-这两者经常被初学者混淆。写函数签名时，如果不能修改调用方的数据，就写成 `[]const T`。这是 Zig 生态里非常常见的约定。
+// mutable 不能重新指向别处，但它指向的数据可以修改。
+const mutable: []u32 = numbers[0..2];
+```
+
+写函数签名时，如果不需要修改调用方的数据，就写成 `[]const T`。这是 Zig 生态里非常常见的约定。
 
 完整示例见 `examples/slice.zig`：
 
@@ -81,9 +103,7 @@ const rest = numbers[2..];
 zig run examples/slice.zig
 ```
 
-示例里会展示切片取值、修改、传参，以及 `std.ArrayList` 重新分配后旧切片失效的问题。
-
-## 字符串
+## 字符串：字节不是字符
 
 Zig 没有内建的 Unicode `String` 类型。字符串就是 `[]const u8`，也就是一段 UTF-8 字节。
 
@@ -91,7 +111,9 @@ Zig 没有内建的 Unicode `String` 类型。字符串就是 `[]const u8`，也
 const text = "你好";
 ```
 
-这里 `text` 的长度按字节计算，不是按“字符”计算。`std.unicode` 可以帮我们按编码处理它。
+这里 `text.len` 是字节长度，不是“字符”数量。`"你好"` 是 6 个字节，2 个 Unicode 码点。
+
+如果只是查找、切割、比较字节序列，用 `std.mem`。如果需要按码点处理，用 `std.unicode`。
 
 完整示例见 `examples/string.zig`：
 
@@ -99,15 +121,35 @@ const text = "你好";
 zig run examples/string.zig
 ```
 
-示例会展示：
+示例会展示字节长度和 Unicode 码点数量的区别，以及 `std.mem.startsWith`、`std.mem.tokenizeAny` 的常见用法。
 
-- 字符串字面量和 `[]const u8` 的关系。
-- 字节长度和 Unicode 码点数量的区别。
-- `std.mem.eql`、`startsWith`、`tokenizeAny` 的常见用法。
+## 哨兵和 C 字符串
+
+C 世界里的字符串通常以 `0` 结尾，Zig 用 `[*:0]const u8` 表示。如果你拿到一个 C 字符串指针，可以先转成 Zig 更喜欢的切片：
+
+```zig
+const c_string: [*:0]const u8 = "hello";
+const text = std.mem.sliceTo(c_string, 0);
+// text 的类型是 [:0]const u8。
+```
+
+完整示例见 `examples/c_strings.zig`：
+
+```bash
+zig run examples/c_strings.zig
+```
+
+可以这样区分：
+
+- `[*:0]const u8`：只有指针，长度需要沿着哨兵一路找。
+- `[:0]const u8`：既有长度，也有哨兵信息，更适合在 Zig 里使用。
+- `[]const u8`：只有长度，没有哨兵，不能直接传给期待 C 字符串的 API。
+
+如果需要从 `[]const u8` 转成 C 期望的格式，必须明确分配带哨兵的内存；不要假设源数据最后一定有一个 `0`。
 
 ## 分配和所有权
 
-切片不会负责释放内存。谁分配，谁释放。这个规则在 Zig 里必须写得很直白。
+切片不会负责释放内存。谁分配，谁释放。
 
 如果需要运行时增长的数据，用 `std.ArrayList`。0.17.1 中 `std.ArrayList` 是 unmanaged 形式，分配器在方法调用时传入：
 
@@ -120,13 +162,20 @@ try list.appendSlice(gpa, "hello");
 try list.appendSlice(gpa, ", zig");
 ```
 
+`toOwnedSlice` 会把 `ArrayList` 的底层内存交给你，之后由调用者负责释放：
+
+```zig
+const owned = try list.toOwnedSlice(gpa);
+defer gpa.free(owned);
+```
+
 完整示例见 `examples/allocation.zig`：
 
 ```bash
 zig run examples/allocation.zig
 ```
 
-它演示从 `ArrayList` 转成 owned slice，再交给调用者负责释放。
+这里的 `std.heap.page_allocator` 只是为了让示例简单。真实项目里，分配器通常会从上层显式传下来。
 
 ## 什么时候用哪一个
 
@@ -137,8 +186,42 @@ zig run examples/allocation.zig
 - 需要真正拥有一段连续数据：分配后拿 owned slice，并明确负责 `free`。
 - 需要和 C 交互：用 `[*:0]const u8` 或 `[:0]u8`，但要确认哨兵语义。
 
+## 常见误区
+
+### 把切片当成新的数组
+
+切片只是视图。取切片不会复制数据，也不会延长原数据的生命周期。如果原数组被释放或重新分配，切片就会变得危险。
+
+### 把 `const` 的位置弄错
+
+`[]const T` 和 `const []T` 是两件事：
+
+- `[]const T`：数据不可修改。
+- `const []T`：变量本身不可重新绑定，但数据仍可修改。
+
+### 把字节当字符
+
+字符串不是字符数组，而是 UTF-8 字节序列。按字节切割字符串时，很容易把一个多字节码点切开。需要按 Unicode 语义处理时，使用 `std.unicode`。
+
+### 把旧切片留住
+
+`std.ArrayList` 扩容时可能会重新分配底层内存。之前保存的旧切片不会自动迁移。需要长期使用的数据，先 `toOwnedSlice`，再保存结果。
+
+## API 速查
+
+```zig
+std.mem.eql(u8, a, b)
+std.mem.startsWith(u8, haystack, needle)
+std.mem.endsWith(u8, haystack, needle)
+std.mem.indexOf(u8, haystack, needle)
+std.mem.trim(u8, slice, " ")
+std.mem.tokenizeAny(u8, buffer, ", ")
+std.unicode.utf8CountCodepoints(text)
+```
+
+这些 API 都围绕 `std.mem`、`std.ascii`、`std.unicode` 展开。记住它们的主战场是“字节”和“编码”，而不是“字符串对象”。
+
 ## 推荐阅读
 
-- 本仓库 `examples/` 下的 4 个示例都可以直接运行。
+- 本仓库 `examples/` 下的示例都可以直接运行。
 - Zig 标准库：`std.mem`、`std.ascii`、`std.unicode`、`std.array_list.zig`。
-

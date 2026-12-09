@@ -1,0 +1,19 @@
+# rcrwhyg articles
+
+这是我以后个人网站文章的主要来源。仓库按“语言 / 框架 / 项目”组织，每篇文章都是一个独立目录，文章正文和可运行的源码示例放在一起。
+
+## 目录
+
+- `content/languages/<language>/<article-slug>/`：某语言下的某一篇文章。
+- `content/frameworks/<framework>/<article-slug>/`：某框架或库下的某一篇文章。
+- `content/projects/<project>/<article-slug>/`：某个完整项目或小工具的系列文章。
+- `content/meta/`：仓库自身的整理规范、标签系统和发布约定。
+
+## 每篇文章
+
+每篇文章目录里至少包含 `article.md` 和 `examples/`。`article.md` 是发布到网站的主源，`examples/` 里的代码应该能在本机直接编译或运行。
+
+## 第一篇
+
+- [Zig 数组、切片与字符串](content/languages/zig/arrays-slices-strings/article.md)
+

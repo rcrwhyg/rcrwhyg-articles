@@ -9,6 +9,12 @@
 - `content/projects/<project>/<article-slug>/`：某个完整项目或小工具的系列文章。
 - `content/meta/`：仓库自身的整理规范、标签系统和发布约定。
 
+## 协作规范
+
+- [AI 协作规范](content/meta/ai-collaboration.md)：事实核查、来源、隐私、版权、AI 披露和文章审阅流程。
+- [人性化写作准则](content/meta/human-writing-style.md)：用词、句法、结构、去模板化编辑和避免“一眼 AI”的写作规则。
+- [内容整理约定](content/meta/conventions.md)：目录、元数据、标签和发布规则。
+
 ## 每篇文章
 
 每篇文章目录里至少包含 `article.md` 和 `examples/`。`article.md` 是发布到网站的主源，`examples/` 里的代码应该能在本机直接编译或运行。

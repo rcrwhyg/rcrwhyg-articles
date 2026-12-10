@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "article": {
+    "slug": "arrays-slices-strings",
+    "title": "Zig 数组、切片与字符串：从 const 到单项指针与多项指针",
+    "language": "zig",
+    "version": "0.17.1",
+    "canonicalUrl": "https://rcrwhyg.com/articles/arrays-slices-strings",
+    "examplesUrl": "https://rcrwhyg.com/articles/arrays-slices-strings/examples"
+  },
+  "runnable": [
+    {
+      "id": "array",
+      "file": "array.zig",
+      "title": "数组复制和指针元素",
+      "command": "zig run array.zig"
+    },
+    {
+      "id": "const-qualifiers",
+      "file": "const_qualifiers.zig",
+      "title": "const 变量和只读数据",
+      "command": "zig run const_qualifiers.zig"
+    },
+    {
+      "id": "pointers",
+      "file": "pointers.zig",
+      "title": "单项指针、数组指针和多项指针",
+      "command": "zig run pointers.zig"
+    },
+    {
+      "id": "slice",
+      "file": "slice.zig",
+      "title": "运行时切片和编译期切片",
+      "command": "zig run slice.zig"
+    },
+    {
+      "id": "slice-ptr-drift",
+      "file": "slice_ptr_drift.zig",
+      "title": "单独移动 slice.ptr 后的错误状态",
+      "command": "zig run slice_ptr_drift.zig"
+    },
+    {
+      "id": "string",
+      "file": "string.zig",
+      "title": "字符串字面量、哨兵和可变副本",
+      "command": "zig run string.zig"
+    },
+    {
+      "id": "c-strings",
+      "file": "c_strings.zig",
+      "title": "Zig 字符串视图和 C 字符串",
+      "command": "zig run c_strings.zig"
+    },
+    {
+      "id": "allocation",
+      "file": "allocation.zig",
+      "title": "ArrayList 和 owned slice",
+      "command": "zig run allocation.zig"
+    }
+  ],
+  "tests": [
+    {
+      "id": "self-check",
+      "file": "self_check.zig",
+      "title": "文章自测",
+      "command": "zig test self_check.zig"
+    }
+  ],
+  "errors": [
+    {
+      "id": "array-length-mismatch",
+      "file": "errors/array_length_mismatch.zig",
+      "expectedError": "expected type '[5]u8', found '[4]u8'"
+    },
+    {
+      "id": "const-position-invalid",
+      "file": "errors/const_position_invalid.zig",
+      "expectedError": "pointer modifier 'const' not allowed on array child type"
+    },
+    {
+      "id": "const-slice-rebind",
+      "file": "errors/const_slice_rebind.zig",
+      "expectedError": "cannot assign to constant"
+    },
+    {
+      "id": "literal-rebind-different-length",
+      "file": "errors/literal_rebind_different_length.zig",
+      "expectedError": "expected type '*const [5:0]u8', found '*const [2:0]u8'"
+    },
+    {
+      "id": "many-pointer-len",
+      "file": "errors/many_pointer_len.zig",
+      "expectedError": "does not support field access"
+    },
+    {
+      "id": "read-only-pointer-write",
+      "file": "errors/read_only_pointer_write.zig",
+      "expectedError": "cannot assign to constant"
+    },
+    {
+      "id": "single-pointer-index",
+      "file": "errors/single_pointer_index.zig",
+      "expectedError": "does not support indexing"
+    },
+    {
+      "id": "string-literal-mutation",
+      "file": "errors/string_literal_mutation.zig",
+      "expectedError": "cannot assign to constant"
+    },
+    {
+      "id": "string-literal-to-mutable-slice",
+      "file": "errors/string_literal_to_mutable_slice.zig",
+      "expectedError": "expected type '[]u8'"
+    }
+  ],
+  "download": {
+    "filename": "zig-arrays-slices-strings-examples.zip",
+    "include": [
+      "README.md",
+      "array.zig",
+      "const_qualifiers.zig",
+      "pointers.zig",
+      "slice.zig",
+      "slice_ptr_drift.zig",
+      "string.zig",
+      "c_strings.zig",
+      "allocation.zig",
+      "self_check.zig",
+      "errors"
+    ]
+  }
+}

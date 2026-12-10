@@ -80,35 +80,17 @@
 
 不要先写正文，再补一个“看起来应该能跑”的代码块。
 
-### 2.5 编写文章模板
+### 2.5 建立示例清单
 
-需要嵌入完整代码和输出的文章使用：
+需要公开完整示例的文章维护 `examples/manifest.json`，记录：
 
-- `article.template.md`：作者编辑的正文源。
-- `article.md`：构建脚本生成的发布源。
+- 可运行示例和运行命令。
+- 自测文件。
+- 故意编译失败的示例和预期错误。
+- ZIP 下载包含哪些文件。
+- 文章 canonical URL 和配套代码页 URL。
 
-模板中的占位符：
-
-```text
-{{code:examples/foo.zig}}
-{{run:examples/foo.zig}}
-{{test:examples/self_check.zig}}
-{{error:examples/errors/bar.zig}}
-```
-
-构建命令：
-
-```bash
-node scripts/build-article.mjs content/languages/<language>/<slug>
-```
-
-检查文章是否与源码和输出同步：
-
-```bash
-node scripts/build-article.mjs content/languages/<language>/<slug> --check
-```
-
-不要手动修改生成的 `article.md`。修改 `article.template.md` 或示例文件后重新构建。
+文章直接编辑 `article.md`，只保留支撑解释的关键代码。完整文件由网站代码页根据 manifest 展示和下载。
 
 ### 2.6 正文剖析
 
@@ -188,17 +170,15 @@ canonical_url: https://example.com/articles/<slug>
 
 ```text
 content/languages/<language>/<slug>/
-  article.template.md
   article.md
   assets/
     covers/
   examples/
+    manifest.json
     self_check.zig
     errors/
       invalid_case.zig
 ```
-
-不是所有文章都需要模板生成。短笔记可以只有 `article.md`。只要正文包含需要长期维护的完整代码，就优先使用模板和示例文件。
 
 ## 4. 发布前检查表
 
@@ -207,9 +187,8 @@ content/languages/<language>/<slug>/
 - [ ] 关键结论有一手来源。
 - [ ] 正例实际运行。
 - [ ] 反例实际失败。
-- [ ] 文章内联完整代码。
-- [ ] 文章内联真实输出和错误。
-- [ ] 示例与正文同步检查通过。
+- [ ] 正文包含支撑解释的关键代码和真实结果。
+- [ ] `examples/manifest.json` 与实际文件一致。
 - [ ] 自测通过，答案完整。
 - [ ] canonical URL 已由网站或 frontmatter 提供。
 - [ ] 公众号等派生版本保留原文链接。
@@ -239,9 +218,8 @@ content/languages/<language>/<slug>/
 
 ### 5.3 本流程的修正
 
-- 完整代码和真实输出直接进入文章。
-- 正例、反例和自测都由脚本验证。
-- `article.md` 由模板生成，避免手工漂移。
+- 正文保留关键代码和真实结果，完整文件托管在网站代码页。
+- 正例、反例和自测由独立示例文件验证。
 - 网站负责公开原文和 canonical URL，私有仓库不再是读者理解文章的前提。
 - 文章生产从“写完再检查”改成“代码、证据、正文一起推进”。
 

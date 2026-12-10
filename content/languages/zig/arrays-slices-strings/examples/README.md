@@ -40,16 +40,6 @@ zig build-exe -fno-emit-bin errors/const_position_invalid.zig
 
 不要在“全部示例必须通过”的循环里包含这些文件。
 
-## 与文章同步
+## 网站代码页
 
-文章由模板生成，并会重新执行这些示例：
-
-```bash
-node ../../../../../scripts/build-article.mjs ..
-```
-
-检查生成文章是否最新：
-
-```bash
-node ../../../../../scripts/build-article.mjs .. --check
-```
+`manifest.json` 是网站配套代码页的清单，记录可运行示例、自测、故意失败的示例、运行命令和下载包内容。文章中的“完整示例”链接应指向网站代码页，而不是私有仓库路径。

@@ -19,6 +19,9 @@ cover_wechat_hd: assets/covers/wechat-1080x460.png
 cover_square: assets/covers/square-1080x1080.png
 cover_portrait: assets/covers/portrait-1080x1350.png
 cover_xiaohongshu: assets/covers/xiaohongshu-1080x1440.png
+canonical_url: https://rcrwhyg.com/articles/arrays-slices-strings
+examples_url: https://rcrwhyg.com/articles/arrays-slices-strings/examples
+examples_manifest: examples/manifest.json
 status: draft
 ---
 
@@ -131,11 +134,7 @@ fn printLength(text: []const u8) void {
 
 Zig 提供 `@constCast`，可以移除指针上的 `const` 限定。但它不会让原本只读的内存突然变得可写。只有在底层内存确实可变、只是当前视图被标成只读时，才可能安全使用。普通业务代码里不需要它。
 
-完整示例见 `examples/const_qualifiers.zig`：
-
-```bash
-zig run examples/const_qualifiers.zig
-```
+完整示例见[配套代码页中的 `const_qualifiers.zig`](https://rcrwhyg.com/articles/arrays-slices-strings/examples#const-qualifiers)。
 
 ## 数组：长度在类型里
 
@@ -178,11 +177,7 @@ const tail = source[start..]; // []u8
 
 同样一段数据，换一个边界来源，类型就变了。这也是 Zig 切片最容易被低估的地方。
 
-完整示例见 `examples/array.zig`：
-
-```bash
-zig run examples/array.zig
-```
+完整示例见[配套代码页中的 `array.zig`](https://rcrwhyg.com/articles/arrays-slices-strings/examples#array)。
 
 它会把 `[4]u8`、`*[4]u8` 和 `[]u8` 的类型与实际长度打印出来。
 
@@ -305,11 +300,7 @@ fn sumSlice(values: []const u32) u32 {
 
 这不是语言强制写死的字节数，而是这些类型在当前目标上的实际布局。用 `@sizeOf` 查看比背数字可靠。
 
-完整示例见 `examples/pointers.zig`：
-
-```bash
-zig run examples/pointers.zig
-```
+完整示例见[配套代码页中的 `pointers.zig`](https://rcrwhyg.com/articles/arrays-slices-strings/examples#pointers)。
 
 它会打印四种类型的名字、大小和值，并展示 `*[4]u32` 如何转换成 `[*]u32` 与 `[]u32`。
 
@@ -347,11 +338,7 @@ const tail = numbers[start..];         // []u32
 
 当起止位置都在编译期已知时，结果可以是指向数组的单项指针 `*[N]T`。当边界里有运行时值时，结果才是 `[]T`。
 
-完整示例见 `examples/slice.zig`：
-
-```bash
-zig run examples/slice.zig
-```
+完整示例见[配套代码页中的 `slice.zig`](https://rcrwhyg.com/articles/arrays-slices-strings/examples#slice)。
 
 ### 不要直接移动 `slice.ptr`
 
@@ -448,11 +435,7 @@ codepoint_count == 2;
 
 按字节索引会得到单个 `u8`，不一定会得到一个完整字符。
 
-完整示例见 `examples/string.zig`：
-
-```bash
-zig run examples/string.zig
-```
+完整示例见[配套代码页中的 `string.zig`](https://rcrwhyg.com/articles/arrays-slices-strings/examples#string)。
 
 它会打印字面量、切片和哨兵切片的真实类型，并演示字节长度与 Unicode 码点数量的区别。
 
@@ -477,11 +460,7 @@ const span = std.mem.span(c_string);       // [:0]const u8
 
 如果你手里只有 `[]const u8`，而 C 接口要求哨兵结尾，就必须显式复制并追加 `0`，例如使用 `Allocator.allocSentinel` 或 `std.fmt.allocPrintSentinel`。不要假设原切片后面恰好有一个零字节。
 
-完整示例见 `examples/c_strings.zig`：
-
-```bash
-zig run examples/c_strings.zig
-```
+完整示例见[配套代码页中的 `c_strings.zig`](https://rcrwhyg.com/articles/arrays-slices-strings/examples#c-strings)。
 
 ## 常见错误
 
@@ -512,11 +491,7 @@ zig run examples/c_strings.zig
 
 ## 学完自测
 
-先运行：
-
-```bash
-zig test examples/self_check.zig
-```
+配套代码页提供 `self_check.zig` 和运行命令：[打开自测](https://rcrwhyg.com/articles/arrays-slices-strings/examples#self-check)。
 
 然后不看代码回答下面几题：
 
@@ -531,7 +506,15 @@ zig test examples/self_check.zig
 9. 为什么字符串字面量不能直接赋给 `[]u8`？
 10. `[]const u8` 和 `[:0]const u8` 的关键区别是什么？
 
-如果你能连续答对，并且知道每道题在示例里的验证位置，这篇文章的核心就掌握了。
+如果你能连续答对，这篇文章的核心就掌握了。
+
+## 完整示例
+
+可运行示例、自测文件和故意失败的例子都放在本站配套代码页：
+
+<https://rcrwhyg.com/articles/arrays-slices-strings/examples>
+
+代码页可以提供单个文件查看、复制、下载和完整 ZIP。源码仓库继续保持私有，不影响读者使用。
 
 ## 参考资料与学习顺序
 
@@ -561,5 +544,5 @@ zig test examples/self_check.zig
 - `zouyee/zig-learning`：持续维护的 Zig 学习资源索引。  
   <https://github.com/zouyee/zig-learning>
 
-这里的顺序比“收藏更多链接”重要：先把官方类型定义读通，再用本仓库 `examples/` 验证，最后去 Ziglings 做题。每遇到一个指针类型，都问自己三件事：它指向几个元素、长度从哪里来、能不能通过它写数据。
+这里的顺序比“收藏更多链接”重要：先把官方类型定义读通，再用配套代码页验证，最后去 Ziglings 做题。每遇到一个指针类型，都问自己三件事：它指向几个元素、长度从哪里来、能不能通过它写数据。
 

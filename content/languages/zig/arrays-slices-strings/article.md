@@ -19,37 +19,22 @@ cover_wechat_hd: assets/covers/wechat-1080x460.png
 cover_square: assets/covers/square-1080x1080.png
 cover_portrait: assets/covers/portrait-1080x1350.png
 cover_xiaohongshu: assets/covers/xiaohongshu-1080x1440.png
-canonical_url: https://rcrwhyg.com/articles/arrays-slices-strings
 status: draft
 ---
 
-<!-- Generated from article.template.md by scripts/build-article.mjs. -->
-
 # Zig 数组、切片与字符串：从 const 到单项指针与多项指针
 
-> 原文与后续更新：<https://rcrwhyg.com/articles/arrays-slices-strings>
+写 Zig 时，很容易在同一个 `*` 上卡住。`*T`、`*[N]T`、`[*]T`、`[]T` 看起来只差几个符号，实际含义完全不同。`const` 放在变量前和放在星号后，也不是同一件事。
 
-写 Zig 时，很容易在同一个 `*` 上卡住。`*T`、`*[N]T`、`[*]T`、`[]T` 看起来只差几个符号，实际含义完全不同。`const` 放在变量前、星号后或方括号后，也不是同一件事。
+这篇基于 Zig 0.17.1。我们先把类型排开，再用可运行例子逐条验证。重点有三块：
 
-这篇基于 Zig 0.17.1。下面出现的完整示例都来自独立文件，运行结果和错误输出由构建脚本实际执行后写入。读者不需要先打开 GitHub 才能理解正文。
-
-代码块前会标明对应文件、运行命令和实际输出。错误示例会标明“错误文件”和 Zig 0.17.1 的真实编译错误。
-
-## 目录
-
-1. 类型地图
-2. `const` 的语法位置
-3. 数组复制与 `*[N]T`
-4. 单项指针与多项指针
-5. 切片和 `slice.ptr`
-6. 字符串、哨兵和可变副本
-7. C 字符串与 owned slice
-8. 学完自测
-9. 原文、源码与跨平台发布
+- `const` 到底修饰变量、数据，还是指针。
+- single-item pointer 和 many-item pointer 的区别。
+- 字符串字面量为什么是 `*const [N:0]u8`，以及它如何变成 `[]const u8`。
 
 ## 先把类型排开
 
-Zig 官方语言参考把普通指针分成两类：`single-item pointer` 和 `many-item pointer`。数组、数组指针和切片围绕这两类指针建立不同视图。
+Zig 官方语言参考把指针分成两类：single-item pointer 和 many-item pointer。数组、数组指针和切片可以看作围绕这两类指针建立的不同视图。
 
 | 写法 | 它表示什么 | 长度 | 常见用途 |
 | --- | --- | --- | --- |
@@ -61,229 +46,77 @@ Zig 官方语言参考把普通指针分成两类：`single-item pointer` 和 `m
 | `[:0]T` | 带长度和哨兵的切片 | 有 `.len` | Zig 内部偏好的 C 字符串视图 |
 | `[*:0]T` | 带哨兵、没有长度的多项指针 | 没有 `.len` | C 字符串、C 接口 |
 
-最重要的三条规则：
+先把最重要的三句话记住：
 
-1. 数组是值。赋值时，每个元素按照它自己的类型复制。
-2. `*T` 指向一个元素，`[*]T` 指向未知数量元素。
+1. 数组是值，赋值会复制元素。
+2. 指针是地址，`*T` 指向一个元素，`[*]T` 指向未知数量元素。
 3. 切片是“地址 + 长度”，所以它既能索引，也知道边界。
 
-## `const` 的语法位置
+接下来逐个拆开。
 
-先把两个完全不同的 `const` 分开：
+## `const` 修饰的是哪一层
 
-- 变量声明前的 `const`：`const x: T = ...`，表示变量初始化后不能重新绑定。
-- 指针或切片类型里的 `const`：`*const T`、`[]const T`，表示通过这个指针或切片不能写它指向的数据。
+Zig LangRef 对 `const` 的说法很短，但很关键：
 
-### 为什么是 `*const [5:0]u8`
+> `const` 作用于标识符直接指向的所有字节。指针有自己的 const 属性。
 
-字符串字面量 `"hello"` 的类型是：
+这句话拆成两层：
 
-```zig
-*const [5:0]u8
-```
+- 对普通变量，`const x` 表示初始化后不能重新赋值。
+- 对指针和切片，数据是否可变，还要看类型里的 `const` 放在哪里。
 
-这个类型从外到内读：
+### 变量绑定和数据权限是两回事
 
-1. `*`：一个 `single-item pointer`。
-2. `const`：这个指针指向的数据是只读的。
-3. `[5:0]u8`：被指向的数据是一个数组，包含 5 个字节和一个值为 0 的哨兵。
-
-所以 `const` 修饰的是整个被指向的数组，不是单独修饰 `u8`。
-
-### 为什么不能写 `*[5:0]const u8`
-
-因为 Zig 的 `const` 在这里不是可以随便贴到任意类型后面的通用限定符。它是指针类型语法的一部分，位置由指针类型决定。
-
-下面这个文件故意写成错误形式：
-
-**错误文件：** `examples/errors/const_position_invalid.zig`
-
-```zig
-const invalid: *[5:0]const u8 = "hello";
-
-pub fn main() void {
-    _ = invalid;
-}
-```
-
-```text
-编译：zig build-exe -fno-emit-bin examples/errors/const_position_invalid.zig
-```
-
-**实际错误：**
-
-```text
-examples/errors/const_position_invalid.zig:1:22: error: pointer modifier 'const' not allowed on array child type
-const invalid: *[5:0]const u8 = "hello";
-                     ^~~~~
-```
-
-编译器给出的关键错误是：
-
-```text
-error: pointer modifier 'const' not allowed on array child type
-```
-
-这句话直接说明：`const` 是指针修饰符，不能放到数组的子类型位置。`[5:0]const u8` 不是合法类型。
-
-### `[]const u8` 也不是右结合
-
-`[]const u8` 不是在说“const 从右边结合到 u8”。Zig 的类型构造是前缀形式：
-
-- `[]` 构造切片类型。
-- `const` 是这个切片类型的一部分，表示切片的元素只读。
-- `u8` 是元素类型。
-
-所以 `[]const u8` 应该读成“元素为 const u8 的切片”。类似的合法写法有：
-
-```zig
-*const T
-[]const T
-[*]const T
-[:0]const T
-[*:0]const T
-```
-
-而 `const` 放在变量名前的含义完全不同：
+先看单元素指针：
 
 ```zig
 var number: u32 = 10;
+var other: u32 = 30;
 
-// 指针变量本身是 const，但它指向的 number 可以改。
+// 指针绑定不能改，但指向的数据可以改。
 const pointer_to_mutable: *u32 = &number;
 pointer_to_mutable.* = 20;
+
+// 指针绑定可以改，但不能通过它修改数据。
+var pointer_to_const: *const u32 = &number;
+pointer_to_const = &other;
 ```
 
-### 完整验证：四种 const 组合
+`const pointer_to_mutable` 里的 `const` 修饰变量名。变量本身不能指向别处，但 `*u32` 仍然允许修改 `number`。
 
-**文件：** `examples/const_qualifiers.zig`
+`*const u32` 里的 `const` 修饰被指向的数据。通过这个指针只能读，不能写。
+
+可以把两个维度排成一张表：
+
+| | 数据可改 | 数据不可改 |
+| --- | --- | --- |
+| **变量可重新绑定** | `var p: *T` | `var p: *const T` |
+| **变量不可重新绑定** | `const p: *T` | `const p: *const T` |
+
+切片也是同样的逻辑：
+
+| 写法 | 切片变量能否重新指向别处 | 能否通过它修改元素 |
+| --- | --- | --- |
+| `var slice: []T` | 可以 | 可以 |
+| `const slice: []T` | 不可以 | 可以 |
+| `var slice: []const T` | 可以 | 不可以 |
+| `const slice: []const T` | 不可以 | 不可以 |
+
+这里最容易误判的一点是：`[]const T` 只限制“通过这个切片写入”，并不会冻结原始拥有者。
 
 ```zig
-const std = @import("std");
+var buffer: [5]u8 = "hello".*;
+const view: []const u8 = buffer[0..];
 
-fn setFirstMutable(items: []u8) void {
-    items[0] = 'H';
-}
-
-fn firstReadOnly(items: []const u8) u8 {
-    return items[0];
-}
-
-pub fn main() void {
-    var number: u32 = 10;
-    const pointer_to_mutable: *u32 = &number;
-    pointer_to_mutable.* = 20;
-
-    const pointer_to_const: *const u32 = &number;
-
-    var other_number: u32 = 30;
-    var rebindable_pointer: *const u32 = &number;
-    rebindable_pointer = &other_number;
-
-    var buffer: [5]u8 = "hello".*;
-    var read_only: []const u8 = buffer[0..];
-    read_only = "world";
-
-    const writable: []u8 = buffer[0..];
-    const const_view: []const u8 = buffer[0..];
-    setFirstMutable(writable);
-
-    std.debug.print("number = {d}, pointer_to_const.* = {d}\n", .{
-        pointer_to_mutable.*,
-        pointer_to_const.*,
-    });
-    std.debug.print("rebindable_pointer.* = {d}\n", .{rebindable_pointer.*});
-    std.debug.print("read_only = {s}, first writable byte = {c}\n", .{
-        read_only,
-        firstReadOnly(writable),
-    });
-    std.debug.print("const_view[0] after owner write = {c}\n", .{const_view[0]});
-    std.debug.print("string literal type = {s}\n", .{
-        @typeName(@TypeOf("hello")),
-    });
-}
+buffer[0] = 'H';
+// view[0] 现在也是 'H'
 ```
 
-```text
-运行：zig run examples/const_qualifiers.zig
-```
-
-**实际输出：**
-
-```text
-number = 20, pointer_to_const.* = 20
-rebindable_pointer.* = 30
-read_only = world, first writable byte = H
-const_view[0] after owner write = H
-string literal type = *const [5:0]u8
-```
-
-这个例子同时验证了四件事：
-
-- `const pointer_to_mutable: *u32`：指针变量不能重新绑定，但 `*u32` 允许写 `number`。
-- `var rebindable_pointer: *const u32`：指针变量可以重新指向别处，但不能通过它写数据。
-- `var read_only: []const u8`：切片变量可以重新绑定，元素只读。
-- `const writable: []u8`：切片变量不能重新绑定，元素可写。
-
-还有一个容易漏掉的事实：`[]const T` 不会冻结原始拥有者。代码里的 `const_view` 通过只读切片观察 `buffer`，随后 `setFirstMutable` 通过另一个可变切片修改了 `buffer[0]`，`const_view[0]` 也能看到变化。
-
-这说明 `[]const T` 限制的是“通过这个视图写入”，不是“这块内存永远不能变”。
-
-### 反例：通过 `*const` 写入
-
-**错误文件：** `examples/errors/read_only_pointer_write.zig`
-
-```zig
-pub fn main() void {
-    var number: u32 = 10;
-    const pointer: *const u32 = &number;
-    pointer.* = 20;
-}
-```
-
-```text
-编译：zig build-exe -fno-emit-bin examples/errors/read_only_pointer_write.zig
-```
-
-**实际错误：**
-
-```text
-examples/errors/read_only_pointer_write.zig:4:12: error: cannot assign to constant
-    pointer.* = 20;
-    ~~~~~~~^~
-```
-
-错误信息是 `cannot assign to constant`。`pointer` 本身是 `const` 变量，同时它的类型是 `*const u32`，两个条件都禁止写入。
-
-### 反例：重新绑定 const 切片变量
-
-**错误文件：** `examples/errors/const_slice_rebind.zig`
-
-```zig
-pub fn main() void {
-    var buffer = [_]u8{ 'h', 'e', 'l', 'l', 'o' };
-    const slice: []u8 = buffer[0..];
-    slice = buffer[1..];
-}
-```
-
-```text
-编译：zig build-exe -fno-emit-bin examples/errors/const_slice_rebind.zig
-```
-
-**实际错误：**
-
-```text
-examples/errors/const_slice_rebind.zig:4:5: error: cannot assign to constant
-    slice = buffer[1..];
-    ^~~~~
-```
-
-`slice` 的元素类型是 `u8`，所以元素本身可写。但变量声明是 `const slice`，因此不能把 `slice` 重新指向 `buffer[1..]`。
+`view` 不能写，但 `buffer` 仍然是可变数组。`view` 只是以只读权限观察同一块内存。
 
 ### `const` 不等于 `comptime`
 
-`const` 只说明变量不能重新赋值。它仍然可以保存运行时值：
+这是另一个常见误解。`const` 只表示变量初始化后不能重新赋值，值仍然可以是运行时才知道的。
 
 ```zig
 fn printLength(text: []const u8) void {
@@ -292,188 +125,149 @@ fn printLength(text: []const u8) void {
 }
 ```
 
-`length` 是 `const`，但 `text.len` 可能来自运行时输入。`comptime` 关心值何时可用，`const` 关心变量能否重新绑定。
+`length` 是 `const`，但它不一定在编译期已知。`comptime` 关心的是值何时可用，`const` 关心的是变量能不能重新赋值。
 
-`@constCast` 可以移除指针类型里的 `const`，但它不会把真正只读的内存变可写。不要把它当成绕过编译器检查的快捷键。
+### 不要把 `@constCast` 当快捷键
 
-## 数组复制：复制元素值，不是深拷贝
+Zig 提供 `@constCast`，可以移除指针上的 `const` 限定。但它不会让原本只读的内存突然变得可写。只有在底层内存确实可变、只是当前视图被标成只读时，才可能安全使用。普通业务代码里不需要它。
 
-数组赋值会复制每个元素。关键问题是：元素自己的“值”是什么？
+完整示例见 `examples/const_qualifiers.zig`：
 
-- `u32` 元素复制整数。
-- `*T` 元素复制地址，指向的内存仍然共享。
-- `[]T` 元素复制切片头，也就是指针和长度，底层字节仍然共享。
-- 结构体元素按字段逐个复制。
-
-数组长度也是类型的一部分。`[4]u8` 不能赋给 `[5]u8`：
-
-**错误文件：** `examples/errors/array_length_mismatch.zig`
-
-```zig
-pub fn main() void {
-    const four: [4]u8 = .{ 1, 2, 3, 4 };
-    const five: [5]u8 = four;
-    _ = five;
-}
+```bash
+zig run examples/const_qualifiers.zig
 ```
 
-```text
-编译：zig build-exe -fno-emit-bin examples/errors/array_length_mismatch.zig
-```
+## 数组：长度在类型里
 
-**实际错误：**
+数组的长度属于类型。`[4]u8` 和 `[5]u8` 是两个不同的类型。
 
-```text
-examples/errors/array_length_mismatch.zig:3:25: error: expected type '[5]u8', found '[4]u8'
-    const five: [5]u8 = four;
-                        ^~~~
-examples/errors/array_length_mismatch.zig:3:25: note: destination has length 5
-examples/errors/array_length_mismatch.zig:3:25: note: source has length 4
-```
-
-错误信息直接指出目标长度是 5，源长度是 4。数组不会因为目标变量更长就自动补齐。
-
-完整示例：
-
-**文件：** `examples/array.zig`
-
-```zig
-const std = @import("std");
-
-pub fn main() void {
-    var source = [_]u8{ 1, 2, 3, 4 };
-    const copied = source;
-    source[0] = 99;
-
-    const array_pointer = &source;
-    const whole_pointer = source[0..source.len];
-
-    var start: usize = 1;
-    _ = &start;
-    const runtime_slice = source[start..];
-
-    const Cell = struct {
-        id: u32,
-        view: []u8,
-    };
-    var buffer = [_]u8{ 'a', 'b', 'c' };
-    const source_cells = [_]Cell{
-        .{ .id = 1, .view = buffer[0..] },
-        .{ .id = 2, .view = buffer[1..] },
-    };
-    var copied_cells = source_cells;
-    copied_cells[0].id = 99;
-    copied_cells[0].view[0] = 'A';
-
-    std.debug.print("source[0] = {d}, copied[0] = {d}\n", .{ source[0], copied[0] });
-    std.debug.print("source type = {s}, size = {d}\n", .{
-        @typeName(@TypeOf(source)),
-        @sizeOf(@TypeOf(source)),
-    });
-    std.debug.print("array pointer type = {s}\n", .{@typeName(@TypeOf(array_pointer))});
-    std.debug.print("whole pointer type = {s}, len = {d}\n", .{
-        @typeName(@TypeOf(whole_pointer)),
-        whole_pointer.len,
-    });
-    std.debug.print("runtime slice type = {s}, len = {d}\n", .{
-        @typeName(@TypeOf(runtime_slice)),
-        runtime_slice.len,
-    });
-    std.debug.print("source cell id = {d}, copied cell id = {d}\n", .{
-        source_cells[0].id,
-        copied_cells[0].id,
-    });
-    std.debug.print("shared buffer after slice-element write = {s}\n", .{buffer[0..]});
-}
-```
-
-```text
-运行：zig run examples/array.zig
-```
-
-**实际输出：**
-
-```text
-source[0] = 99, copied[0] = 1
-source type = [4]u8, size = 4
-array pointer type = *[4]u8
-whole pointer type = *[4]u8, len = 4
-runtime slice type = []u8, len = 3
-source cell id = 1, copied cell id = 99
-shared buffer after slice-element write = Abc
-```
-
-这个例子里有两个复制实验。
-
-第一个实验复制 `[4]u8`：
+数组也是值类型。把一个数组赋给另一个变量，会复制元素：
 
 ```zig
 var source = [_]u8{ 1, 2, 3, 4 };
 const copied = source;
+
 source[0] = 99;
+// copied[0] 仍然是 1
 ```
 
-输出里的 `source[0] = 99, copied[0] = 1` 证明数组元素被独立复制。
-
-第二个实验复制 `[2]Cell`，其中 `Cell` 含有一个 `u32` 和一个 `[]u8`：
+想共享同一块内存，就要拿指针或切片：
 
 ```zig
-const Cell = struct {
-    id: u32,
-    view: []u8,
-};
+var source = [_]u8{ 1, 2, 3, 4 };
+
+const array_pointer = &source;                  // *[4]u8
+const whole_pointer = source[0..source.len];   // *[4]u8
 ```
 
-复制数组后：
+这里的结果值得单独说明。`&source` 不是 `[*]u8`，而是 `*[4]u8`：
 
-```zig
-copied_cells[0].id = 99;
-copied_cells[0].view[0] = 'A';
-```
+- 它是一个单项指针。
+- 它指向的那个“单项”是一个包含 4 个元素的数组。
+- 因为数组长度在类型里，所以 `array_pointer.len` 是合法的。
 
-输出显示 `source_cells[0].id` 仍然是 1，但 `buffer[0]` 从 `'a'` 变成 `'A'`。
-
-原因是 `id` 是普通整数，复制后互不影响；`view` 是切片，数组复制只复制切片头，`view.ptr` 仍然指向同一块 `buffer`。所以数组复制是逐元素值复制，不是递归深拷贝。
-
-### 为什么 `&source` 是 `*[4]u8`
-
-示例打印：
-
-```text
-array pointer type = *[4]u8
-whole pointer type = *[4]u8, len = 4
-runtime slice type = []u8, len = 3
-```
-
-`&source` 的类型是 `*[4]u8`，因为 `source` 本身是一个数组对象。对数组取地址，得到“指向一个数组的 single-item pointer”。
-
-`source[0..source.len]` 也是 `*[4]u8`。原因是这里的起点和终点都在编译期已知：
-
-- 起点是 0。
-- 终点是 `source.len`，它来自数组类型 `[4]u8`。
-- 结果范围固定，编译器可以用 `*[4]u8` 表示，不需要运行时长度。
-
-这不是切片。切片类型 `[]u8` 的长度是运行时值。`*[4]u8` 可以隐式转换成 `[]u8`，但“推断出来的原始类型”仍然是 `*[4]u8`。
-
-把起点换成运行时变量后：
+如果切片的起止位置有运行时值，结果就会变成真正的切片：
 
 ```zig
 var start: usize = 1;
 _ = &start;
-const runtime_slice = source[start..];
+const tail = source[start..]; // []u8
 ```
 
-结果才是 `[]u8`。因为编译器不能在类型里写死长度 3，只能保存运行时指针和长度。
+这里的 `_ = &start` 只是为了保留“运行时长度”这个条件。真实代码里，`start` 通常来自函数参数、解析结果或用户输入。
 
-## 单项指针与多项指针
+同样一段数据，换一个边界来源，类型就变了。这也是 Zig 切片最容易被低估的地方。
 
-完整示例：
+完整示例见 `examples/array.zig`：
 
-**文件：** `examples/pointers.zig`
+```bash
+zig run examples/array.zig
+```
+
+它会把 `[4]u8`、`*[4]u8` 和 `[]u8` 的类型与实际长度打印出来。
+
+## 单项指针和多项指针
+
+Zig 只有两类普通指针：
+
+- `*T`：single-item pointer，指向恰好一个 T。
+- `[*]T`：many-item pointer，指向未知数量的 T。
+
+两者的能力不同：
+
+| 能力 | `*T` | `*[N]T` | `[*]T` |
+| --- | --- | --- | --- |
+| 解引用 `ptr.*` | 可以 | 不用于取单个元素 | 不可以 |
+| 索引 `ptr[i]` | 不可以 | 可以 | 可以 |
+| `.len` | 没有 | 有，编译期已知 | 没有 |
+| 指针加减 | 不可以直接加整数 | 不可以直接加整数 | 可以，按元素大小移动 |
+| 切片 | 可以转成长度为 1 的数组指针 | 可以 | 可以 |
+| 常见含义 | 一个元素 | 一个数组 | 未知长度缓冲区 |
+
+### `*T`：只承诺一个元素
 
 ```zig
-const std = @import("std");
+var number: u32 = 10;
+const pointer: *u32 = &number;
 
+pointer.* += 1;
+```
+
+`*T` 不支持正常的多项索引和指针加减。编译器只承诺这里有一个 T。
+
+普通 Zig 指针也不能是 null。需要“可能为空”的指针时，用 `?*T` 或 `?[*]T`。这和 C 指针的空值语义不同，`[*c]T` 只在翻译 C 代码时使用，日常 Zig 代码里应当避开。
+
+### `*[N]T`：指向一个数组的单项指针
+
+`*[N]T` 很容易被误认为“指向 N 个元素的 many-item pointer”。它的准确含义是“指向一个数组对象的 single-item pointer”。
+
+```zig
+var buffer: [4]u8 = .{ 1, 2, 3, 4 };
+const array_pointer: *[4]u8 = &buffer;
+
+const length = array_pointer.len; // 4
+const first = array_pointer[0];   // 1
+```
+
+因为单个元素就是整个 `[4]u8` 数组，所以它带有数组长度。
+
+`*[N]T` 可以隐式转换成两种更有用的类型：
+
+```zig
+const buffer: [4]u8 = .{ 1, 2, 3, 4 };
+const array_pointer: *const [4]u8 = &buffer;
+
+const slice: []const u8 = array_pointer;
+const many: [*]const u8 = array_pointer;
+```
+
+转到切片时，数组长度变成切片长度。转到多项指针时，长度信息就丢了。
+
+常见隐式转换可以先记成四条：
+
+- `*T` 可以转成 `*const T`。
+- `*[N]T` 可以转成 `[]T`，也可以转成 `[*]T`。
+- `[]T` 可以转成 `[]const T`。
+- `[:0]T` 可以转成 `[*:0]T`。
+
+反方向通常不会自动成立。去掉 `const` 需要 `@constCast`，把多项指针变成切片需要提供有效长度，把普通指针变成数组指针也应该通过切片语法或显式检查完成。
+
+### `[*]T`：地址有了，长度得自己带
+
+`[*]T` 能索引，也能做指针加减：
+
+```zig
+var buffer = [_]u8{ 10, 20, 30, 40 };
+var many: [*]u8 = &buffer;
+
+many[0] += 1;
+many += 2;
+// many[0] 现在是 30
+```
+
+问题是编译器不知道 `many` 后面到底有几个元素。索引、偏移和切片都需要你自己保证范围正确。
+
+```zig
 fn sumMany(values: [*]const u32, count: usize) u32 {
     var total: u32 = 0;
     var index: usize = 0;
@@ -482,7 +276,15 @@ fn sumMany(values: [*]const u32, count: usize) u32 {
     }
     return total;
 }
+```
 
+这里的 `count` 不是装饰。`[*]const u32` 只告诉函数“第一项在哪里”，没有告诉它“到哪里结束”。
+
+### 切片是更安全的默认选择
+
+同样一段数据，如果长度已知，优先传切片：
+
+```zig
 fn sumSlice(values: []const u32) u32 {
     var total: u32 = 0;
     for (values) |value| {
@@ -490,822 +292,274 @@ fn sumSlice(values: []const u32) u32 {
     }
     return total;
 }
-
-pub fn main() void {
-    var numbers = [_]u32{ 10, 20, 30, 40 };
-
-    const element_pointer: *u32 = &numbers[1];
-    element_pointer.* += 5;
-
-    const array_pointer: *[4]u32 = &numbers;
-    const many_pointer: [*]u32 = array_pointer;
-    const slice: []u32 = array_pointer;
-    const whole_pointer = numbers[0..numbers.len];
-
-    var shifted_pointer = many_pointer;
-    shifted_pointer += 1;
-
-    var start: usize = 1;
-    _ = &start;
-    const runtime_slice = numbers[start..];
-
-    std.debug.print("element pointer type = {s}\n", .{@typeName(@TypeOf(element_pointer))});
-    std.debug.print("array pointer type = {s}, len = {d}\n", .{
-        @typeName(@TypeOf(array_pointer)),
-        array_pointer.len,
-    });
-    std.debug.print("many pointer type = {s}\n", .{@typeName(@TypeOf(many_pointer))});
-    std.debug.print("slice type = {s}, slice.ptr type = {s}\n", .{
-        @typeName(@TypeOf(slice)),
-        @typeName(@TypeOf(slice.ptr)),
-    });
-    std.debug.print("whole pointer type = {s}\n", .{@typeName(@TypeOf(whole_pointer))});
-    std.debug.print("runtime slice type = {s}\n", .{@typeName(@TypeOf(runtime_slice))});
-    std.debug.print("many pointer + 1 first value = {d}\n", .{shifted_pointer[0]});
-    std.debug.print("sizes: *u32={d}, *[4]u32={d}, [*]u32={d}, []u32={d}\n", .{
-        @sizeOf(*u32),
-        @sizeOf(*[4]u32),
-        @sizeOf([*]u32),
-        @sizeOf([]u32),
-    });
-    std.debug.print("sumMany = {d}, sumSlice = {d}\n", .{
-        sumMany(many_pointer, numbers.len),
-        sumSlice(slice),
-    });
-}
 ```
 
-```text
-运行：zig run examples/pointers.zig
+在启用运行时安全检查的构建模式下，切片索引会检查长度，`[*]T` 不会知道边界。Zig LangRef 也明确把边界检查列为优先使用切片的原因之一。
+
+### 指针大小和切片大小
+
+在常见目标上：
+
+- `*T`、`*[N]T`、`[*]T` 都只有一个地址，大小是 `@sizeOf(usize)`。
+- `[]T` 是 fat pointer，通常包含地址和长度，大小是 `2 * @sizeOf(usize)`。
+
+这不是语言强制写死的字节数，而是这些类型在当前目标上的实际布局。用 `@sizeOf` 查看比背数字可靠。
+
+完整示例见 `examples/pointers.zig`：
+
+```bash
+zig run examples/pointers.zig
 ```
 
-**实际输出：**
-
-```text
-element pointer type = *u32
-array pointer type = *[4]u32, len = 4
-many pointer type = [*]u32
-slice type = []u32, slice.ptr type = [*]u32
-whole pointer type = *[4]u32
-runtime slice type = []u32
-many pointer + 1 first value = 25
-sizes: *u32=8, *[4]u32=8, [*]u32=8, []u32=16
-sumMany = 105, sumSlice = 105
-```
-
-这个示例同时展示了：
-
-- `&numbers[1]` 得到 `*u32`，指向一个元素。
-- `&numbers` 得到 `*[4]u32`，指向整个数组。
-- `*[4]u32` 可以转换成 `[]u32`，也可以转换成 `[*]u32`。
-- `slice.ptr` 的类型是 `[*]u32`。
-- `*u32`、`*[4]u32`、`[*]u32` 都是一个地址，`[]u32` 是地址加长度。
-
-`*T` 只能解引用一个元素，不能像数组一样用 `pointer[0]` 索引：
-
-**错误文件：** `examples/errors/single_pointer_index.zig`
-
-```zig
-pub fn main() void {
-    var number: u32 = 10;
-    const pointer: *u32 = &number;
-    const value = pointer[0];
-    _ = value;
-}
-```
-
-```text
-编译：zig build-exe -fno-emit-bin examples/errors/single_pointer_index.zig
-```
-
-**实际错误：**
-
-```text
-examples/errors/single_pointer_index.zig:4:26: error: type '*u32' does not support indexing
-    const value = pointer[0];
-                  ~~~~~~~^~~
-examples/errors/single_pointer_index.zig:4:26: note: operand must be an array, slice, tuple, or vector
-```
-
-错误是 `type '*u32' does not support indexing`。需要访问多个元素时，类型应该写成数组指针、切片或多项指针。
-
-### 为什么 `*[N]T` 不是 many-item pointer
-
-`*[N]T` 是一个 single-item pointer。它指向的那一个“单项”是数组 `[N]T`。
-
-```zig
-var buffer: [4]u8 = .{ 1, 2, 3, 4 };
-const array_pointer: *[4]u8 = &buffer;
-```
-
-因为被指向对象本身带有长度，所以 `array_pointer.len` 合法。
-
-`[*]T` 指向未知数量元素，没有 `.len`。这也是为什么 `sumMany` 必须额外接收 `count`：
-
-```zig
-fn sumMany(values: [*]const u32, count: usize) u32
-```
-
-函数知道第一项在哪里，但不知道结束位置。长度检查责任由调用者和实现共同承担。
-
-如果直接访问 `many.len`，编译器会拒绝：
-
-**错误文件：** `examples/errors/many_pointer_len.zig`
-
-```zig
-pub fn main() void {
-    var buffer = [_]u8{ 1, 2, 3 };
-    const many: [*]u8 = &buffer;
-    const length = many.len;
-    _ = length;
-}
-```
-
-```text
-编译：zig build-exe -fno-emit-bin examples/errors/many_pointer_len.zig
-```
-
-**实际错误：**
-
-```text
-examples/errors/many_pointer_len.zig:4:24: error: type '[*]u8' does not support field access
-    const length = many.len;
-                   ~~~~^~~~
-```
-
-错误是 `type '[*]u8' does not support field access`。长度不是多项指针的一部分，必须由调用者单独保存。
-
-如果长度已知，优先传 `[]const T`。切片知道边界，在启用运行时安全检查的构建模式下会检查索引。
-
-### 指针大小
-
-输出里的：
-
-```text
-sizes: *u32=8, *[4]u32=8, [*]u32=8, []u32=16
-```
-
-来自当前 64 位目标。三个普通指针都存一个地址；切片存地址和长度，所以是两个字。
-
-这里不背 8 和 16。更可靠的结论是：
-
-```zig
-@sizeOf(*T) == @sizeOf(usize)
-@sizeOf(*[N]T) == @sizeOf(usize)
-@sizeOf([*]T) == @sizeOf(usize)
-@sizeOf([]T) == 2 * @sizeOf(usize)
-```
-
-### 常见隐式转换
-
-可以自动发生：
-
-- `*T` 转 `*const T`
-- `*[N]T` 转 `[]T`
-- `*[N]T` 转 `[*]T`
-- `[]T` 转 `[]const T`
-- `[:0]T` 转 `[*:0]T`
-
-反方向通常不会自动成立。去掉 `const` 需要 `@constCast`；多项指针变切片需要提供长度；指针类型转换需要明确检查或 `@ptrCast`。
+它会打印四种类型的名字、大小和值，并展示 `*[4]u32` 如何转换成 `[*]u32` 与 `[]u32`。
 
 ## 切片：指针加长度
 
-完整示例：
+切片可以理解为 `(pointer, length)`：
 
-**文件：** `examples/slice.zig`
-
-```zig
-const std = @import("std");
-
-pub fn main() void {
-    var numbers = [_]u32{ 10, 20, 30, 40, 50 };
-
-    var start: usize = 1;
-    _ = &start;
-    const runtime_slice = numbers[start..];
-    const whole_pointer = numbers[0..numbers.len];
-
-    const read_only: []const u32 = runtime_slice;
-    var rebindable: []const u32 = read_only;
-    rebindable = numbers[0..2];
-
-    const writable: []u32 = runtime_slice;
-    writable[0] = 99;
-
-    std.debug.print("runtime slice type = {s}, len = {d}\n", .{
-        @typeName(@TypeOf(runtime_slice)),
-        runtime_slice.len,
-    });
-    std.debug.print("whole pointer type = {s}, len = {d}\n", .{
-        @typeName(@TypeOf(whole_pointer)),
-        whole_pointer.len,
-    });
-    std.debug.print("numbers[1] after write = {d}\n", .{numbers[1]});
-    std.debug.print("read_only[0] = {d}, rebindable[0] = {d}\n", .{
-        read_only[0],
-        rebindable[0],
-    });
-}
-```
-
-```text
-运行：zig run examples/slice.zig
-```
-
-**实际输出：**
-
-```text
-runtime slice type = []u32, len = 4
-whole pointer type = *[5]u32, len = 5
-numbers[1] after write = 99
-read_only[0] = 99, rebindable[0] = 10
-```
-
-示例里的：
+- `slice.ptr` 的类型是 `[*]T`。
+- `&slice[0]` 的类型是 `*T`。
+- `slice.len` 是运行时长度。
 
 ```zig
+var numbers = [_]u32{ 10, 20, 30, 40, 50 };
+
 var start: usize = 1;
 _ = &start;
-const runtime_slice = numbers[start..];
+const slice = numbers[start..]; // []u32
 ```
 
-得到 `[]u32`。`whole_pointer` 则是 `*[5]u32`，原因和上一节一样：起点、终点都在编译期已知。
+切片不拥有内存。它只是借用了 `numbers` 的底层存储。`slice` 离开作用域不会释放任何东西，`numbers` 被释放或重新分配后，旧切片也会失效。
 
-`writable[0] = 99` 修改的是 `numbers[1]`。切片本身不拥有内存，它只保存 `numbers` 的地址和长度。
+### 编译期边界和运行时边界
 
-### 单独移动 `slice.ptr` 会破坏不变量
-
-切片必须同时维护地址和长度。下面这个例子故意只移动 `ptr`：
-
-**文件：** `examples/slice_ptr_drift.zig`
+这是 Zig 切片里很值得动手验证的细节：
 
 ```zig
-const std = @import("std");
+var numbers = [_]u32{ 10, 20, 30, 40 };
 
-pub fn main() void {
-    var buffer = [_]u8{ 10, 20, 30, 40 };
-    var slice: []u8 = buffer[0..];
+const whole = numbers[0..numbers.len]; // *[4]u32
 
-    const original_len = slice.len;
-    slice.ptr += 1;
-
-    std.debug.print("slice.len before = {d}, after = {d}\n", .{
-        original_len,
-        slice.len,
-    });
-    std.debug.print("slice[0] after ptr move = {d}\n", .{slice[0]});
-    std.debug.print("remaining valid elements = {d}\n", .{buffer.len - 1});
-}
+var start: usize = 1;
+_ = &start;
+const tail = numbers[start..];         // []u32
 ```
 
-```text
-运行：zig run examples/slice_ptr_drift.zig
+当起止位置都在编译期已知时，结果可以是指向数组的单项指针 `*[N]T`。当边界里有运行时值时，结果才是 `[]T`。
+
+完整示例见 `examples/slice.zig`：
+
+```bash
+zig run examples/slice.zig
 ```
 
-**实际输出：**
+### 不要直接移动 `slice.ptr`
 
-```text
-slice.len before = 4, after = 4
-slice[0] after ptr move = 20
-remaining valid elements = 3
+切片的指针和长度必须一起变化。单独改 `slice.ptr` 会让切片进入自相矛盾的状态：
+
+```zig
+slice.ptr += 1;
+// len 没有跟着减 1，切片现在既偏移了，又保留了旧长度
 ```
 
-输出显示长度仍然是 4，但指针已经向后移动了一个元素，实际只剩 3 个有效元素。这种状态没有立即崩溃，却已经自相矛盾。
-
-正确做法是重新切片：
+Zig LangRef 明确提醒过这一点。需要移动视图时，重新切片：
 
 ```zig
 const tail = slice[1..];
 ```
 
-这样 `ptr` 和 `len` 会一起更新。
+## 字符串：从右往左读 `*const [N:0]u8`
 
-## 字符串：从字面量到可变副本
-
-完整示例：
-
-**文件：** `examples/string.zig`
+Zig 没有内建的 `String` 类型。字符串字面量 `"hello"` 的实际类型是：
 
 ```zig
-const std = @import("std");
-
-pub fn main() !void {
-    const literal = "hello";
-    const borrowed: []const u8 = literal;
-    const sentinel_slice: [:0]const u8 = literal;
-
-    std.debug.print("literal type = {s}\n", .{@typeName(@TypeOf(literal))});
-    std.debug.print("literal len = {d}, array size = {d}, sentinel = {d}\n", .{
-        literal.len,
-        @sizeOf(@TypeOf(literal.*)),
-        literal[literal.len],
-    });
-    std.debug.print("borrowed type = {s}\n", .{@typeName(@TypeOf(borrowed))});
-    std.debug.print("sentinel slice type = {s}, sentinel = {d}\n", .{
-        @typeName(@TypeOf(sentinel_slice)),
-        sentinel_slice[sentinel_slice.len],
-    });
-
-    var buffer: [5]u8 = literal.*;
-    const writable: []u8 = &buffer;
-    writable[0] = 'H';
-    std.debug.print("writable copy = {s}\n", .{writable});
-
-    var reassignable = "hello";
-    reassignable = "world";
-    std.debug.print("reassignable literal = {s}, type = {s}\n", .{
-        reassignable,
-        @typeName(@TypeOf(reassignable)),
-    });
-
-    var slice_view: []const u8 = "hello";
-    slice_view = "hi";
-    std.debug.print("slice view = {s}, type = {s}, len = {d}\n", .{
-        slice_view,
-        @typeName(@TypeOf(slice_view)),
-        slice_view.len,
-    });
-
-    const text = "你好";
-    const codepoint_count = try std.unicode.utf8CountCodepoints(text);
-
-    std.debug.print("byte len = {d}, codepoint count = {d}\n", .{ text.len, codepoint_count });
-    std.debug.print("starts with 你 = {}\n", .{std.mem.startsWith(u8, text, "你")});
-
-    var tokens = std.mem.tokenizeAny(u8, "a,b, c", ", ");
-    while (tokens.next()) |token| {
-        std.debug.print("token = {s}\n", .{token});
-    }
-}
+*const [5:0]u8
 ```
 
-```text
-运行：zig run examples/string.zig
-```
+从右往左读：
 
-**实际输出：**
+1. `u8`：元素是一个字节。
+2. `[5:0]`：5 个元素，后面还有一个值为 0 的哨兵。
+3. `*const`：指向这个常量数组的单项指针。
 
-```text
-literal type = *const [5:0]u8
-literal len = 5, array size = 6, sentinel = 0
-borrowed type = []const u8
-sentinel slice type = [:0]const u8, sentinel = 0
-writable copy = Hello
-reassignable literal = world, type = *const [5:0]u8
-slice view = hi, type = []const u8, len = 2
-byte len = 6, codepoint count = 2
-starts with 你 = true
-token = a
-token = b
-token = c
-```
-
-输出里的第一行：
-
-```text
-literal type = *const [5:0]u8
-```
-
-再次说明字符串字面量不是 `[]const u8` 本身。`[]const u8` 是它经常被转换成的切片视图。
-
-`.len` 是 5，而 `@sizeOf(@TypeOf(literal.*))` 是 6。`.len` 不包含哨兵，但哨兵确实占一个字节。
-
-### `var text = "hello"` 只能重新绑定
-
-示例里的：
+所以 `.len` 是 5，不是 6：
 
 ```zig
-var reassignable = "hello";
-reassignable = "world";
+const literal = "hello";
+
+literal.len == 5;
+literal[literal.len] == 0;
+@sizeOf(@TypeOf(literal.*)) == 6;
 ```
 
-可以运行。输出是：
+`.len` 不把哨兵算进去，但哨兵确实占一个字节。`literal[literal.len]` 能读到它，因为类型明确带了 `:0`。
 
-```text
-reassignable literal = world, type = *const [5:0]u8
-```
-
-`var` 让变量可以指向另一个字符串字面量，但类型仍然是 `*const [5:0]u8`。指针指向的数据仍然只读。
-
-这里的“另一个”必须长度相同，因为变量类型里已经写死了 5：
-
-**错误文件：** `examples/errors/literal_rebind_different_length.zig`
+### 字面量可以用，但不能直接改
 
 ```zig
-pub fn main() void {
-    var text = "hello";
-    text = "hi";
-}
+const text = "hello";
+// text[0] = 'H'; // 编译错误：不能通过这个指针修改数据
 ```
 
-```text
-编译：zig build-exe -fno-emit-bin examples/errors/literal_rebind_different_length.zig
-```
+这里即使把变量写成 `var text = "hello"`，类型仍然是 `*const [5:0]u8`。`var` 只允许 `text` 重新指向另一个字符串字面量，不允许修改字面量的字节。
 
-**实际错误：**
-
-```text
-examples/errors/literal_rebind_different_length.zig:3:12: error: expected type '*const [5:0]u8', found '*const [2:0]u8'
-    text = "hi";
-           ^~~~
-examples/errors/literal_rebind_different_length.zig:3:12: note: pointer type child '[2:0]u8' cannot cast into pointer type child '[5:0]u8'
-examples/errors/literal_rebind_different_length.zig:3:12: note: array of length 2 cannot cast into an array of length 5
-```
-
-如果想让变量在不同长度之间切换，需要显式声明成切片 `[]const u8`。示例里的 `slice_view` 先指向 `"hello"`，再指向 `"hi"`，类型仍然是 `[]const u8`，长度变成运行时值。
-
-### 反例：修改字符串字面量的字节
-
-**错误文件：** `examples/errors/string_literal_mutation.zig`
-
-```zig
-pub fn main() void {
-    var text = "hello";
-    text[0] = 'H';
-}
-```
-
-```text
-编译：zig build-exe -fno-emit-bin examples/errors/string_literal_mutation.zig
-```
-
-**实际错误：**
-
-```text
-examples/errors/string_literal_mutation.zig:3:9: error: cannot assign to constant
-    text[0] = 'H';
-    ~~~~^~~
-```
-
-错误是：
-
-```text
-error: cannot assign to constant
-```
-
-这不是运行时才发现的限制。字符串字面量在程序里是只读数据，类型 `*const` 在编译期就禁止写入。
-
-如果强行用不安全的类型转换绕过 `const`，程序可能写入只读内存并崩溃，或者触发未定义行为。不要这样做。
-
-### 反例：把字符串字面量赋给 `[]u8`
-
-**错误文件：** `examples/errors/string_literal_to_mutable_slice.zig`
-
-```zig
-pub fn main() void {
-    const text: []u8 = "hello";
-    _ = text;
-}
-```
-
-```text
-编译：zig build-exe -fno-emit-bin examples/errors/string_literal_to_mutable_slice.zig
-```
-
-**实际错误：**
-
-```text
-examples/errors/string_literal_to_mutable_slice.zig:2:24: error: expected type '[]u8', found '*const [5:0]u8'
-    const text: []u8 = "hello";
-                       ^~~~~~~
-examples/errors/string_literal_to_mutable_slice.zig:2:24: note: cast discards const qualifier
-```
-
-错误信息是：
-
-```text
-error: expected type '[]u8', found '*const [5:0]u8'
-note: cast discards const qualifier
-```
-
-`[]u8` 要求可写，字符串字面量是只读的，所以隐式转换必须失败。
-
-### 需要可写副本时先复制
+需要可修改副本时，先解引用得到数组，再复制到可变存储：
 
 ```zig
 var buffer: [5]u8 = "hello".*;
 const writable: []u8 = &buffer;
+
 writable[0] = 'H';
 ```
 
-`"hello".*` 解引用字符串字面量，得到数组值。把它复制到 `var buffer` 后，你拥有了一份可变数组。
+`"hello".*` 把单项指针指向的数组取出来。赋给 `var buffer` 后，你拥有的是一份可变数组。
 
-### `[]const u8` 不保证合法 UTF-8
-
-`[]const u8` 只表示一串只读字节，不保证它是合法 UTF-8。字符串字面量里的非 ASCII 文本通常按 UTF-8 编码，但 Zig 也允许 `\xNN` 写入任意字节。
-
-需要验证编码时使用 `std.unicode.utf8ValidateSlice`；需要按码点计数时使用 `std.unicode.utf8CountCodepoints`。
-
-## C 字符串与哨兵
-
-完整示例：
-
-**文件：** `examples/c_strings.zig`
-
-```zig
-const std = @import("std");
-
-pub fn main() void {
-    const literal = "hello";
-    const plain: []const u8 = literal;
-    const sentinel_slice: [:0]const u8 = literal;
-    const c_string: [*:0]const u8 = literal;
-    const text = std.mem.sliceTo(c_string, 0);
-    const span = std.mem.span(c_string);
-
-    std.debug.print("plain type = {s}, len = {d}\n", .{
-        @typeName(@TypeOf(plain)),
-        plain.len,
-    });
-    std.debug.print("sentinel slice type = {s}, len = {d}\n", .{
-        @typeName(@TypeOf(sentinel_slice)),
-        sentinel_slice.len,
-    });
-    std.debug.print("c pointer type = {s}, bytes = {s}\n", .{
-        @typeName(@TypeOf(c_string)),
-        text,
-    });
-    std.debug.print("span type = {s}, len = {d}\n", .{
-        @typeName(@TypeOf(span)),
-        span.len,
-    });
-}
-```
-
-```text
-运行：zig run examples/c_strings.zig
-```
-
-**实际输出：**
-
-```text
-plain type = []const u8, len = 5
-sentinel slice type = [:0]const u8, len = 5
-c pointer type = [*:0]const u8, bytes = hello
-span type = [:0]const u8, len = 5
-```
-
-三种类型的关键区别：
+### 三种常见字符串视图
 
 | 类型 | 有长度 | 有哨兵 | 说明 |
 | --- | --- | --- | --- |
-| `[]const u8` | 有 | 不保证 | 普通字节切片 |
-| `[:0]const u8` | 有 | 有 | 带哨兵的切片 |
-| `[*:0]const u8` | 没有 | 有 | C 字符串指针 |
+| `[]const u8` | 有 | 不保证 | Zig 里最常见的字符串参数类型 |
+| `[:0]const u8` | 有 | 有 | 知道长度，也能直接当 C 字符串使用 |
+| `[*:0]const u8` | 没有 | 有 | C 字符串指针，需要扫描到 0 才知道长度 |
 
-`std.mem.sliceTo` 和 `std.mem.span` 会扫描哨兵，得到 `[:0]const u8`。
-
-如果你只有 `[]const u8`，而 C 接口要求哨兵结尾，必须显式复制并追加 0，例如使用 `Allocator.allocSentinel` 或 `std.fmt.allocPrintSentinel`。不要假设原切片后面恰好有 0。
-
-## 需要拥有可变字节时
-
-切片不拥有内存，也没有 capacity。需要运行时增长时使用 `std.ArrayList`：
-
-**文件：** `examples/allocation.zig`
+字符串字面量可以隐式转换成这三种类型：
 
 ```zig
-const std = @import("std");
-
-pub fn main() !void {
-    const gpa = std.heap.page_allocator;
-    var builder = std.ArrayList(u8).empty;
-    defer builder.deinit(gpa);
-
-    try builder.appendSlice(gpa, "hello");
-    try builder.appendSlice(gpa, ", zig");
-
-    const owned = try builder.toOwnedSlice(gpa);
-    defer gpa.free(owned);
-
-    std.debug.print("owned len = {d}, bytes = {s}\n", .{ owned.len, owned });
-}
+const plain: []const u8 = "hello";
+const sentinel_slice: [:0]const u8 = "hello";
+const c_pointer: [*:0]const u8 = "hello";
 ```
 
-```text
-运行：zig run examples/allocation.zig
+但字符串字面量不能转换成 `[]u8`。原因是字面量底层是只读数据，`[]u8` 要求可写。
+
+### `[]const u8` 不保证合法 UTF-8
+
+字符串常用 `[]const u8` 表示，但这个类型只保证“一串字节”，并不保证每个字节序列都是合法 UTF-8。
+
+源文件里的非 ASCII 字符串字面量会按 UTF-8 编码写入，但 Zig 仍允许用 `\xNN` 表示任意字节。需要验证编码时，用 `std.unicode.utf8ValidateSlice` 或相关 API。
+
+```zig
+const text: []const u8 = "你好";
+const codepoint_count = try std.unicode.utf8CountCodepoints(text);
+
+text.len == 6;
+codepoint_count == 2;
 ```
 
-**实际输出：**
+按字节索引会得到单个 `u8`，不一定会得到一个完整字符。
 
-```text
-owned len = 10, bytes = hello, zig
+完整示例见 `examples/string.zig`：
+
+```bash
+zig run examples/string.zig
 ```
 
-0.17.1 的 `std.ArrayList` 是 unmanaged 形式，分配器在方法调用时传入。`toOwnedSlice` 返回调用者拥有的切片，调用者必须负责释放。
+它会打印字面量、切片和哨兵切片的真实类型，并演示字节长度与 Unicode 码点数量的区别。
+
+## C 字符串和哨兵
+
+C 字符串依靠结尾的 `0` 判断长度。Zig 用 `[*:0]const u8` 表示这种指针：
+
+```zig
+const c_string: [*:0]const u8 = "hello";
+
+const text = std.mem.sliceTo(c_string, 0); // [:0]const u8
+const span = std.mem.span(c_string);       // [:0]const u8
+```
+
+`std.mem.sliceTo` 和 `std.mem.span` 会扫描哨兵，得到带长度的切片。拿到 `[:0]const u8` 后，Zig 里的多数操作会比直接传 `[*:0]const u8` 更安全。
+
+需要区分：
+
+- `[]const u8` 不保证结尾有 `0`，不能直接传给期待 C 字符串的接口。
+- `[:0]const u8` 有长度，也有哨兵。
+- `[*:0]const u8` 有哨兵，没有长度。
+
+如果你手里只有 `[]const u8`，而 C 接口要求哨兵结尾，就必须显式复制并追加 `0`，例如使用 `Allocator.allocSentinel` 或 `std.fmt.allocPrintSentinel`。不要假设原切片后面恰好有一个零字节。
+
+完整示例见 `examples/c_strings.zig`：
+
+```bash
+zig run examples/c_strings.zig
+```
+
+## 常见错误
+
+### 把 `const` 的位置看反
+
+`*const T` 是“指向 const T 的指针”，不是“const 指针指向 T”。  
+`const p: *T` 才是“指针变量本身是 const，但可以修改 T”。
+
+### 以为 `[]const T` 冻结了原始数据
+
+原始拥有者仍然可以修改。`[]const T` 只是当前视图不能写。
+
+### 把 `*[N]T` 当成 `[*]T`
+
+`*[N]T` 是一个单项指针，指向一个数组对象，所以有 `.len`。`[*]T` 是多项指针，没有 `.len`。
+
+### 把 `[]T` 当成可扩容缓冲区
+
+切片没有 capacity，也不会扩容。需要 append 和扩容时，用 `std.ArrayList`。
+
+### 直接移动 `slice.ptr`
+
+切片的地址和长度是一个整体。需要偏移视图时，重新切片，不要单独改 `ptr`。
+
+### 用 `[*]T` 传长度不明的数据
+
+如果长度已知，传 `[]T` 或 `[]const T`。使用 `[*]T` 时，长度检查责任落在调用者和实现身上。
 
 ## 学完自测
 
-完整自测文件：
+先运行：
 
-**文件：** `examples/self_check.zig`
-
-```zig
-const std = @import("std");
-const expectEqual = std.testing.expectEqual;
-const expectEqualStrings = std.testing.expectEqualStrings;
-
-test "const binding and const pointee are independent" {
-    var buffer: [5]u8 = "hello".*;
-
-    var read_only: []const u8 = buffer[0..];
-    read_only = "world";
-
-    const writable: []u8 = buffer[0..];
-    const const_view: []const u8 = buffer[0..];
-    writable[0] = 'H';
-
-    try expectEqualStrings("world", read_only);
-    try expectEqual('H', buffer[0]);
-    try expectEqual('H', const_view[0]);
-}
-
-test "const pointer can mutate mutable pointee" {
-    var number: u32 = 1;
-    const pointer: *u32 = &number;
-    pointer.* = 2;
-
-    try expectEqual(2, number);
-}
-
-test "string literal shape" {
-    try expectEqual(*const [5:0]u8, @TypeOf("hello"));
-    try expectEqual([5:0]u8, @TypeOf("hello".*));
-    try expectEqual(@as(u8, 0), "hello"[5]);
-}
-
-test "var literal pointer can rebind but data stays const" {
-    var text = "hello";
-    text = "world";
-    try expectEqualStrings("world", text);
-    try expectEqual(*const [5:0]u8, @TypeOf(text));
-
-    var view: []const u8 = "hello";
-    view = "hi";
-    try expectEqualStrings("hi", view);
-    try expectEqual(2, view.len);
-}
-
-test "array copy copies elements according to their own types" {
-    const Cell = struct {
-        id: u32,
-        view: []u8,
-    };
-    var buffer = [_]u8{ 'a', 'b' };
-    const source = [_]Cell{
-        .{ .id = 1, .view = buffer[0..] },
-    };
-    var copied = source;
-
-    copied[0].id = 99;
-    copied[0].view[0] = 'A';
-
-    try expectEqual(1, source[0].id);
-    try expectEqual(99, copied[0].id);
-    try expectEqual('A', buffer[0]);
-}
-
-test "string literal coercions keep the const qualifier" {
-    const plain: []const u8 = "hello";
-    const sentinel_slice: [:0]const u8 = "hello";
-    const many_pointer: [*:0]const u8 = "hello";
-
-    try expectEqual([]const u8, @TypeOf(plain));
-    try expectEqual([:0]const u8, @TypeOf(sentinel_slice));
-    try expectEqual([*:0]const u8, @TypeOf(many_pointer));
-}
-
-test "pointer shapes" {
-    var buffer = [_]u8{ 1, 2, 3, 4 };
-
-    const element_pointer: *u8 = &buffer[2];
-    const array_pointer: *[4]u8 = &buffer;
-    const many_pointer: [*]u8 = array_pointer;
-    const slice: []u8 = array_pointer;
-
-    try expectEqual(*u8, @TypeOf(element_pointer));
-    try expectEqual(*[4]u8, @TypeOf(array_pointer));
-    try expectEqual([*]u8, @TypeOf(many_pointer));
-    try expectEqual([]u8, @TypeOf(slice));
-    try expectEqual([*]u8, @TypeOf(slice.ptr));
-    try expectEqual(*u8, @TypeOf(&slice[0]));
-
-    const const_buffer = [_]u8{ 1, 2, 3, 4 };
-    const const_array_pointer: *const [4]u8 = &const_buffer;
-    const const_many_pointer: [*]const u8 = const_array_pointer;
-    const const_slice: []const u8 = const_array_pointer;
-
-    try expectEqual([*]const u8, @TypeOf(const_many_pointer));
-    try expectEqual([]const u8, @TypeOf(const_slice));
-}
-
-test "compile-time and runtime slicing produce different types" {
-    var buffer = [_]u8{ 1, 2, 3, 4 };
-    const whole_pointer = buffer[0..buffer.len];
-
-    try expectEqual(*[4]u8, @TypeOf(whole_pointer));
-
-    var start: usize = 1;
-    _ = &start;
-    const runtime_slice = buffer[start..];
-
-    try expectEqual([]u8, @TypeOf(runtime_slice));
-}
-
-test "pointer and slice sizes" {
-    try expectEqual(@sizeOf(usize), @sizeOf(*u8));
-    try expectEqual(@sizeOf(usize), @sizeOf(*[4]u8));
-    try expectEqual(@sizeOf(usize), @sizeOf([*]u8));
-    try expectEqual(2 * @sizeOf(usize), @sizeOf([]u8));
-}
-
-test "sentinel slice can read the sentinel slot" {
-    const slice: [:0]const u8 = "hello";
-    try expectEqual(5, slice.len);
-    try expectEqual(@as(u8, 0), slice[slice.len]);
-}
+```bash
+zig test examples/self_check.zig
 ```
 
-```text
-测试：zig test examples/self_check.zig
-```
-
-**实际输出：**
-
-```text
-1/10 self_check.test.const binding and const pointee are independent...OK
-2/10 self_check.test.const pointer can mutate mutable pointee...OK
-3/10 self_check.test.string literal shape...OK
-4/10 self_check.test.var literal pointer can rebind but data stays const...OK
-5/10 self_check.test.array copy copies elements according to their own types...OK
-6/10 self_check.test.string literal coercions keep the const qualifier...OK
-7/10 self_check.test.pointer shapes...OK
-8/10 self_check.test.compile-time and runtime slicing produce different types...OK
-9/10 self_check.test.pointer and slice sizes...OK
-10/10 self_check.test.sentinel slice can read the sentinel slot...OK
-All 10 tests passed.
-```
-
-先自己回答，再看答案：
+然后不看代码回答下面几题：
 
 1. `"hello"` 的类型是什么？
-   答：`*const [5:0]u8`。
 2. `"hello".*` 的类型是什么？
-   答：`[5:0]u8`。
 3. `const p: *u8` 能不能修改 `p.*`？
-   答：能。`const` 修饰变量绑定，`*u8` 仍然允许写数据。
 4. `var p: *const u8` 能不能重新指向别的地址？
-   答：能。`var` 允许重新绑定，但不能通过 `*const u8` 写数据。
 5. `[]const u8` 能不能看到原始可变数组后来发生的修改？
-   答：能。它限制当前视图写入，不冻结原始拥有者。
 6. `*[N]T` 和 `[*]T` 哪一个有 `.len`？
-   答：`*[N]T`。
 7. `slice.ptr` 的类型是什么？
-   答：`[*]T`。
 8. 为什么编译期边界的 `array[0..array.len]` 可能是 `*[N]T`？
-   答：长度在编译期已知，可以用指向固定长度数组的指针表示。
 9. 为什么字符串字面量不能直接赋给 `[]u8`？
-   答：字面量底层只读，转换会丢弃 `const`。
 10. `[]const u8` 和 `[:0]const u8` 的关键区别是什么？
-    答：后者保证 `slice[slice.len]` 是哨兵值 0。
 
-## 原文、源码与跨平台发布
-
-网站是公开原文，仓库可以继续保持私有。读者理解这篇文章不需要访问 GitHub，因为所有示例、输出和错误都已经内联在正文里。
-
-网站发布器应根据 `public_url + /articles/ + slug` 自动生成 canonical URL。本文的公开地址是：
-
-<https://rcrwhyg.com/articles/arrays-slices-strings>
-
-公众号、小红书和其他平台使用派生版本时，应保留同一个原文链接，并说明“以网站版本为准”。网站已有的导出流程会生成 `canonical_url`，后续应在导出页面或文末把它显示出来。
-
-如果以后把源码仓库公开，可以在网站增加“查看可运行源码”链接。但这不是理解文章的前提，也不应该成为唯一代码来源。
+如果你能连续答对，并且知道每道题在示例里的验证位置，这篇文章的核心就掌握了。
 
 ## 参考资料与学习顺序
 
-先读官方 LangRef 的类型定义，再运行本仓库示例，最后用 Ziglings 做练习：
+先读官方 LangRef 的类型定义，再跑本仓库示例，最后用 Ziglings 做练习：
 
-- Zig 0.17.1 LangRef，*Assignment*：解释 `const` 作用于直接寻址的字节，并指出指针有自己的 const 属性。
+- Zig 0.17.1 LangRef，*Assignment*：解释 `const` 作用于直接寻址的字节，并指出指针有自己的 const 属性。  
   <https://ziglang.org/documentation/0.17.1/#Assignment>
-- Zig 0.17.1 LangRef，*Pointers*：定义 single-item pointer、many-item pointer、数组指针，并说明切片、指针算术和边界检查。
+- Zig 0.17.1 LangRef，*Pointers*：定义 single-item pointer、many-item pointer、数组指针，并说明切片、指针算术和边界检查。  
   <https://ziglang.org/documentation/0.17.1/#Pointers>
-- Zig 0.17.1 LangRef，*Slices*：定义切片是 pointer 加 length，并解释运行时长度、边界检查和编译期切片。
+- Zig 0.17.1 LangRef，*Slices*：定义切片是 pointer 加 length，并解释运行时长度、边界检查和编译期切片。  
   <https://ziglang.org/documentation/0.17.1/#Slices>
-- Zig 0.17.1 LangRef，*String Literals and Unicode Code Point Literals*：说明字符串字面量是指向 null-terminated byte array 的 constant single-item pointer。
+- Zig 0.17.1 LangRef，*String Literals and Unicode Code Point Literals*：说明字符串字面量是指向 null-terminated byte array 的 constant single-item pointer。  
   <https://ziglang.org/documentation/0.17.1/#String-Literals-and-Unicode-Code-Point-Literals>
-- Zig 0.17.1 LangRef，*Type Coercion: Slices, Arrays and Pointers*：列出 `*[N]T` 到 `[]T`、`[*]T` 等转换。
+- Zig 0.17.1 LangRef，*Type Coercion: Slices, Arrays and Pointers*：列出 `*[N]T` 到 `[]T`、`[*]T` 等转换。  
   <https://ziglang.org/documentation/0.17.1/#Type-Coercion-Slices-Arrays-and-Pointers>
-- Zig Guide，*Pointers*、*Many-item Pointers*、*Slices*、*Sentinel Termination*：用对照表和练习解释单项指针与多项指针。页面在访问时标注 Zig 0.15.2，本文已在 0.17.1 上重新验证相关结论。
-  <https://zig.guide/language-basics/pointers/>
-  <https://zig.guide/language-basics/many-item-pointers/>
-  <https://zig.guide/language-basics/slices/>
+- Zig Guide，*Pointers*、*Many-item Pointers*、*Slices*、*Sentinel Termination*：用对照表和练习解释单项指针与多项指针。页面在访问时标注 Zig 0.15.2，本文已在 0.17.1 上重新验证相关结论。  
+  <https://zig.guide/language-basics/pointers/>  
+  <https://zig.guide/language-basics/many-item-pointers/>  
+  <https://zig.guide/language-basics/slices/>  
   <https://zig.guide/language-basics/sentinel-termination/>
-- Huy, *Zig / Strings in 5 minutes*：用简短例子说明字符串字面量类型、`.len`、解引用复制和 `std.mem` 的用法。文章较早，本文已按 0.17.1 重写代码。
+- Huy, *Zig / Strings in 5 minutes*：用简短例子说明字符串字面量类型、`.len`、解引用复制和 `std.mem` 的用法。文章较早，本文已按 0.17.1 重写代码。  
   <https://www.huy.rocks/everyday/01-04-2022-zig-strings-in-5-minutes>
-- Michael Lynch, *Using Zig to Call C Code: Strings*：详细解释 C 字符串、哨兵和 Zig 视图的关系。文中使用的 `@cImport` 在 0.17.1 已移除，因此这里只参考字符串模型，不照搬 C 导入代码。
+- Michael Lynch, *Using Zig to Call C Code: Strings*：详细解释 C 字符串、哨兵和 Zig 视图的关系。文中使用的 `@cImport` 在 0.17.1 已移除，因此这里只参考字符串模型，不照搬 C 导入代码。  
   <https://mtlynch.io/notes/zig-strings-call-c-code/>
-- Ziglings：通过修复小型 Zig 程序练习语言基础。
+- Ziglings：通过修复小型 Zig 程序练习语言基础。  
   <https://github.com/ratfactor/ziglings>
-- `zouyee/zig-learning`：持续维护的 Zig 学习资源索引。
+- `zouyee/zig-learning`：持续维护的 Zig 学习资源索引。  
   <https://github.com/zouyee/zig-learning>
 
-> 本文原文：<https://rcrwhyg.com/articles/arrays-slices-strings>
+这里的顺序比“收藏更多链接”重要：先把官方类型定义读通，再用本仓库 `examples/` 验证，最后去 Ziglings 做题。每遇到一个指针类型，都问自己三件事：它指向几个元素、长度从哪里来、能不能通过它写数据。
+

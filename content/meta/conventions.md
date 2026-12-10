@@ -20,8 +20,25 @@
 每篇文章目录包含：
 
 - `article.md`：主正文，顶部写 YAML 元数据。
+- `article.template.md`：包含完整代码和真实输出的文章写作源；`article.md` 由构建脚本生成。
 - `examples/`：可运行或可测试的源码示例。
+- `examples/errors/`：故意编译失败的错误示范。
 - 如有图片、图示或额外资料，放在同目录的 `assets/`。
+- 封面放在 `assets/covers/`，正文可记录 `cover`、`cover_social`、`cover_wechat`、`cover_square`、`cover_portrait` 等发布尺寸。
+
+## 代码与输出
+
+- 正文必须内联完整示例代码和实际输出，不能只写“见 examples/foo.zig”。
+- 正例必须实际运行。
+- 错误示例必须实际编译失败，并保留关键错误。
+- 有维护性代码的文章使用 `article.template.md` 和 `scripts/build-article.mjs` 生成 `article.md`。
+- 发布前运行 `node scripts/build-article.mjs <article-directory> --check`。
+
+## 原文链接
+
+- 网站是公开原文，canonical URL 由网站发布器根据 `public_url + /articles/ + slug` 生成。
+- 公众号和其他平台的派生版本必须保留原文链接。
+- 源码仓库可以保持私有，读者理解文章不能依赖仓库访问权限。
 
 ## 元数据
 

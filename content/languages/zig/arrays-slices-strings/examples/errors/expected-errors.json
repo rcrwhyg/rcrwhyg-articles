@@ -1,0 +1,11 @@
+{
+  "examples/errors/array_length_mismatch.zig": "expected type '[5]u8', found '[4]u8'",
+  "examples/errors/const_position_invalid.zig": "pointer modifier 'const' not allowed on array child type",
+  "examples/errors/const_slice_rebind.zig": "cannot assign to constant",
+  "examples/errors/literal_rebind_different_length.zig": "expected type '*const [5:0]u8', found '*const [2:0]u8'",
+  "examples/errors/many_pointer_len.zig": "does not support field access",
+  "examples/errors/read_only_pointer_write.zig": "cannot assign to constant",
+  "examples/errors/single_pointer_index.zig": "does not support indexing",
+  "examples/errors/string_literal_mutation.zig": "cannot assign to constant",
+  "examples/errors/string_literal_to_mutable_slice.zig": "expected type '[]u8'"
+}

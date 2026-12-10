@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080" viewBox="0 0 1080 1080" role="img" aria-label="Zig 数组、切片与字符串封面">
+    <title>Zig 数组、切片与字符串：从 const 到单项指针与多项指针</title>
+    
+    <rect width="1080" height="1080" fill="#eaf0e8"/>
+    <defs>
+      <pattern id="grid" width="80" height="80" patternUnits="userSpaceOnUse">
+        <path d="M 80 0 L 0 0 0 80" fill="none" stroke="rgba(24,35,30,0.18)" stroke-width="1"/>
+      </pattern>
+    </defs>
+    <rect width="1080" height="1080" fill="url(#grid)" opacity="0.55"/>
+    <rect x="43" y="54" width="994" height="972" fill="none" stroke="rgba(24,35,30,0.42)" stroke-width="2"/>
+  
+    
+    <g>
+      <g transform="translate(54 65) rotate(-5 24 24)">
+        <rect width="48" height="48" fill="none" stroke="#18231e" stroke-width="2"/>
+        <text x="24" y="33.12" fill="#18231e" font-family="Avenir Next, PingFang SC, Hiragino Sans GB, Microsoft YaHei, sans-serif" font-size="28.799999999999997" font-weight="700" text-anchor="middle">R</text>
+      </g>
+      <text x="120" y="90.44" fill="#18231e" font-family="Avenir Next, PingFang SC, Hiragino Sans GB, Microsoft YaHei, sans-serif" font-size="22" font-weight="700" text-anchor="start" letter-spacing="0" opacity="1">如春日午后阳光</text>
+      <text x="120" y="108.2" fill="#4d5d53" font-family="SFMono-Regular, Cascadia Code, Liberation Mono, Menlo, monospace" font-size="10" font-weight="400" text-anchor="start" letter-spacing="1.8" opacity="1">FIELD NOTE / ZIG 0.17.1</text>
+      <text x="1026" y="94.75999999999999" fill="#4d5d53" font-family="SFMono-Regular, Cascadia Code, Liberation Mono, Menlo, monospace" font-size="11" font-weight="400" text-anchor="end" letter-spacing="1.6" opacity="1">MEMORY TYPES / 001</text>
+    </g>
+  
+    <g>
+      <text x="65" y="238" fill="#18231e" font-family="Avenir Next, PingFang SC, Hiragino Sans GB, Microsoft YaHei, sans-serif" font-size="84" font-weight="700" text-anchor="start" letter-spacing="0" opacity="1">Zig 数组、</text>
+      <text x="65" y="325.36" fill="#18231e" font-family="Avenir Next, PingFang SC, Hiragino Sans GB, Microsoft YaHei, sans-serif" font-size="84" font-weight="700" text-anchor="start" letter-spacing="0" opacity="1">切片与字符串</text>
+      <text x="65" y="370.72" fill="#1e7650" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Hiragino Sans GB, Microsoft YaHei, sans-serif" font-size="28" font-weight="600" text-anchor="start" letter-spacing="0" opacity="1">从 const 到单项指针与多项指针</text>
+      <text x="65" y="404.32" fill="#4d5d53" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Hiragino Sans GB, Microsoft YaHei, sans-serif" font-size="21" font-weight="400" text-anchor="start" letter-spacing="0" opacity="1">把长度、边界和写权限一次看清。</text>
+    </g>
+    
+    <g transform="translate(65 454) scale(1.2)">
+      <line x1="0" y1="0" x2="0" y2="420" stroke="#1e7650" stroke-width="4"/>
+      <text x="24" y="22" fill="#4d5d53" font-family="SFMono-Regular, Cascadia Code, Liberation Mono, Menlo, monospace" font-size="12" font-weight="400" text-anchor="start" letter-spacing="1.5" opacity="1">TYPE / LENGTH / WRITE ACCESS</text>
+
+      <text x="24" y="68" fill="#18231e" font-family="SFMono-Regular, Cascadia Code, Liberation Mono, Menlo, monospace" font-size="24" font-weight="700" text-anchor="start" letter-spacing="0" opacity="1">[N]T</text>
+      <text x="24" y="92" fill="#4d5d53" font-family="SFMono-Regular, Cascadia Code, Liberation Mono, Menlo, monospace" font-size="13" font-weight="400" text-anchor="start" letter-spacing="0" opacity="1">array value / len = N</text>
+      <rect x="240" y="46" width="48" height="48" fill="#d9e4da" stroke="#18231e" stroke-width="2"/><rect x="296" y="46" width="48" height="48" fill="#d9e4da" stroke="#18231e" stroke-width="2"/><rect x="352" y="46" width="48" height="48" fill="#d9e4da" stroke="#18231e" stroke-width="2"/><rect x="408" y="46" width="48" height="48" fill="#d9e4da" stroke="#18231e" stroke-width="2"/><rect x="464" y="46" width="48" height="48" fill="#f4cf72" stroke="#18231e" stroke-width="2"/>
+      <text x="376" y="78" fill="#18231e" font-family="SFMono-Regular, Cascadia Code, Liberation Mono, Menlo, monospace" font-size="24" font-weight="700" text-anchor="middle" letter-spacing="0" opacity="1">T</text>
+      <text x="464" y="118" fill="#4d5d53" font-family="SFMono-Regular, Cascadia Code, Liberation Mono, Menlo, monospace" font-size="13" font-weight="400" text-anchor="start" letter-spacing="0" opacity="1">len = 5</text>
+
+      <text x="24" y="168" fill="#18231e" font-family="SFMono-Regular, Cascadia Code, Liberation Mono, Menlo, monospace" font-size="24" font-weight="700" text-anchor="start" letter-spacing="0" opacity="1">*T</text>
+      <text x="24" y="192" fill="#4d5d53" font-family="SFMono-Regular, Cascadia Code, Liberation Mono, Menlo, monospace" font-size="13" font-weight="400" text-anchor="start" letter-spacing="0" opacity="1">single-item pointer</text>
+      <rect x="240" y="146" width="48" height="48" fill="#7ad3a1" stroke="#18231e" stroke-width="2"/>
+      <text x="264" y="179" fill="#18231e" font-family="SFMono-Regular, Cascadia Code, Liberation Mono, Menlo, monospace" font-size="24" font-weight="700" text-anchor="middle" letter-spacing="0" opacity="1">T</text>
+      <path d="M 410 170 L 300 170" fill="none" stroke="#18231e" stroke-width="3"/>
+      <path d="M 300 170 L 316 160 L 316 180 Z" fill="#18231e"/>
+      <text x="440" y="179" fill="#4d5d53" font-family="SFMono-Regular, Cascadia Code, Liberation Mono, Menlo, monospace" font-size="13" font-weight="400" text-anchor="start" letter-spacing="0" opacity="1">one item</text>
+
+      <text x="24" y="268" fill="#18231e" font-family="SFMono-Regular, Cascadia Code, Liberation Mono, Menlo, monospace" font-size="24" font-weight="700" text-anchor="start" letter-spacing="0" opacity="1">[*]T</text>
+      <text x="24" y="292" fill="#4d5d53" font-family="SFMono-Regular, Cascadia Code, Liberation Mono, Menlo, monospace" font-size="13" font-weight="400" text-anchor="start" letter-spacing="0" opacity="1">many-item pointer</text>
+      <rect x="240" y="246" width="48" height="48" fill="#d9e4da" stroke="#18231e" stroke-width="2" opacity="1"/><rect x="296" y="246" width="48" height="48" fill="#d9e4da" stroke="#18231e" stroke-width="2" opacity="1"/><rect x="352" y="246" width="48" height="48" fill="#d9e4da" stroke="#18231e" stroke-width="2" opacity="1"/><rect x="408" y="246" width="48" height="48" fill="#d9e4da" stroke="#18231e" stroke-width="2" opacity="1"/><rect x="464" y="246" width="48" height="48" fill="none" stroke="#18231e" stroke-width="2" opacity="0.48"/><rect x="520" y="246" width="48" height="48" fill="none" stroke="#18231e" stroke-width="2" opacity="0.48"/>
+      <text x="488" y="279" fill="#4d5d53" font-family="SFMono-Regular, Cascadia Code, Liberation Mono, Menlo, monospace" font-size="22" font-weight="400" text-anchor="middle" letter-spacing="0" opacity="1">...</text>
+      <text x="520" y="322" fill="#4d5d53" font-family="SFMono-Regular, Cascadia Code, Liberation Mono, Menlo, monospace" font-size="13" font-weight="400" text-anchor="start" letter-spacing="0" opacity="1">len unknown</text>
+
+      <text x="24" y="368" fill="#18231e" font-family="SFMono-Regular, Cascadia Code, Liberation Mono, Menlo, monospace" font-size="24" font-weight="700" text-anchor="start" letter-spacing="0" opacity="1">[]T</text>
+      <text x="24" y="392" fill="#4d5d53" font-family="SFMono-Regular, Cascadia Code, Liberation Mono, Menlo, monospace" font-size="13" font-weight="400" text-anchor="start" letter-spacing="0" opacity="1">slice = pointer + length</text>
+      <rect x="252" y="344" width="132" height="48" fill="#a8c9dc" stroke="#18231e" stroke-width="2"/>
+      <text x="318" y="375" fill="#18231e" font-family="SFMono-Regular, Cascadia Code, Liberation Mono, Menlo, monospace" font-size="18" font-weight="700" text-anchor="middle" letter-spacing="0" opacity="1">ptr</text>
+      <rect x="394" y="344" width="110" height="48" fill="#d9e4da" stroke="#18231e" stroke-width="2"/>
+      <text x="449" y="375" fill="#18231e" font-family="SFMono-Regular, Cascadia Code, Liberation Mono, Menlo, monospace" font-size="18" font-weight="700" text-anchor="middle" letter-spacing="0" opacity="1">len</text>
+
+      <rect x="170" y="320" width="208" height="0" fill="none"/>
+    </g>
+  
+    
+    <g>
+      <rect x="53" y="934.2" width="512" height="67.5" fill="#7ad3a1" opacity="0.28"/>
+      <text x="65" y="972" fill="#18231e" font-family="SFMono-Regular, Cascadia Code, Liberation Mono, Menlo, monospace" font-size="27" font-weight="700" text-anchor="start" letter-spacing="0" opacity="1">*const [N:0]u8</text>
+      <text x="65" y="997.65" fill="#4d5d53" font-family="SFMono-Regular, Cascadia Code, Liberation Mono, Menlo, monospace" font-size="12.959999999999999" font-weight="400" text-anchor="start" letter-spacing="0" opacity="1">pointer to a sentinel-terminated array</text>
+    </g>
+  
+  
+  </svg>

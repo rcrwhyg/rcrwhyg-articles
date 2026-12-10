@@ -13,6 +13,7 @@
 
 - [AI 协作规范](content/meta/ai-collaboration.md)：事实核查、来源、隐私、版权、AI 披露和文章审阅流程。
 - [人性化写作准则](content/meta/human-writing-style.md)：用词、句法、结构、去模板化编辑和避免“一眼 AI”的写作规则。
+- [技术文章生产标准流程](content/meta/article-production-workflow.md)：来源、代码、反例、自测、canonical URL 和跨平台发布流程。
 - [内容整理约定](content/meta/conventions.md)：目录、元数据、标签和发布规则。
 
 ## 每篇文章

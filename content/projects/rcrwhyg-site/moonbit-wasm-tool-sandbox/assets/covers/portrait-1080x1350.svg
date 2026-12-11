@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 1080 1350" role="img" aria-label="在浏览器 Worker 中安全运行 MoonBit WASM 工具">
+      <title>在浏览器 Worker 中安全运行 MoonBit WASM 工具</title>
+
+    <rect width="1080" height="1350" fill="#f4ecd9"/>
+    <defs>
+      <pattern id="grid" width="72" height="72" patternUnits="userSpaceOnUse">
+        <path d="M 72 0 L 0 0 0 72" fill="none" stroke="rgba(35,31,24,0.16)" stroke-width="1"/>
+      </pattern>
+    </defs>
+    <rect width="1080" height="1350" fill="url(#grid)" opacity="0.56"/>
+    <rect x="43" y="68" width="994" height="1215" fill="none" stroke="rgba(35,31,24,0.42)" stroke-width="2"/>
+
+
+    <g transform="translate(54 81) rotate(-5 24 24)">
+      <rect width="48" height="48" fill="none" stroke="#231f18" stroke-width="2"/>
+      <text x="24" y="33.12" fill="#231f18" font-family="Avenir Next, PingFang SC, Hiragino Sans GB, Microsoft YaHei, sans-serif" font-size="27.839999999999996" font-weight="700" text-anchor="middle" letter-spacing="0">R</text>
+    </g>
+    <text x="120" y="105" fill="#231f18" font-family="Avenir Next, PingFang SC, Hiragino Sans GB, Microsoft YaHei, sans-serif" font-size="22" font-weight="700" text-anchor="start" letter-spacing="0">如春日午后阳光</text>
+    <text x="120" y="122.28" fill="#695e4c" font-family="SFMono-Regular, Cascadia Code, Liberation Mono, Menlo, monospace" font-size="10" font-weight="400" text-anchor="start" letter-spacing="1.5">BROWSER TOOL / WASM</text>
+    <text x="1026" y="110.75999999999999" fill="#695e4c" font-family="SFMono-Regular, Cascadia Code, Liberation Mono, Menlo, monospace" font-size="10" font-weight="400" text-anchor="end" letter-spacing="1.3">FIELD NOTE / MOONBIT</text>
+
+    <text x="65" y="230" fill="#231f18" font-family="Avenir Next, PingFang SC, Hiragino Sans GB, Microsoft YaHei, sans-serif" font-size="70" font-weight="700" text-anchor="start" letter-spacing="0">在浏览器 Worker 中</text>
+    <text x="65" y="305.6" fill="#245e77" font-family="Avenir Next, PingFang SC, Hiragino Sans GB, Microsoft YaHei, sans-serif" font-size="70" font-weight="700" text-anchor="start" letter-spacing="0">运行 MoonBit</text>
+    <text x="65" y="381.20000000000005" fill="#dc8d58" font-family="Avenir Next, PingFang SC, Hiragino Sans GB, Microsoft YaHei, sans-serif" font-size="75.60000000000001" font-weight="700" text-anchor="start" letter-spacing="0">WASM 工具</text>
+    <text x="65" y="434.4" fill="#695e4c" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Hiragino Sans GB, Microsoft YaHei, sans-serif" font-size="24" font-weight="400" text-anchor="start" letter-spacing="0">预编译 / 固定 ABI / 超时终止</text>
+
+    <g transform="translate(65 554) scale(1.2)">
+      <line x1="0" y1="8" x2="0" y2="382" stroke="#245e77" stroke-width="4"/>
+      <text x="22" y="22" fill="#695e4c" font-family="SFMono-Regular, Cascadia Code, Liberation Mono, Menlo, monospace" font-size="12" font-weight="400" text-anchor="start" letter-spacing="1.2">HOST BOUNDARY</text>
+      <rect x="22" y="44" width="492" height="62" fill="#e6d9bd" stroke="#231f18" stroke-width="2"/>
+      <text x="268" y="82" fill="#231f18" font-family="SFMono-Regular, Cascadia Code, Liberation Mono, Menlo, monospace" font-size="18" font-weight="700" text-anchor="middle" letter-spacing="0">SSR page / same-origin script</text>
+      <text x="268" y="132" fill="#695e4c" font-family="SFMono-Regular, Cascadia Code, Liberation Mono, Menlo, monospace" font-size="14" font-weight="400" text-anchor="middle" letter-spacing="0">postMessage</text>
+      <text x="268" y="154" fill="#245e77" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Hiragino Sans GB, Microsoft YaHei, sans-serif" font-size="26" font-weight="400" text-anchor="middle" letter-spacing="0">↓</text>
+
+      <rect x="22" y="168" width="492" height="82" fill="#8bbbd3" stroke="#231f18" stroke-width="2"/>
+      <text x="268" y="202" fill="#231f18" font-family="SFMono-Regular, Cascadia Code, Liberation Mono, Menlo, monospace" font-size="19" font-weight="700" text-anchor="middle" letter-spacing="0">Web Worker / 1800 ms</text>
+      <text x="268" y="228" fill="#695e4c" font-family="SFMono-Regular, Cascadia Code, Liberation Mono, Menlo, monospace" font-size="14" font-weight="400" text-anchor="middle" letter-spacing="0">imports = 0 / fixed exports</text>
+      <text x="268" y="276" fill="#245e77" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Hiragino Sans GB, Microsoft YaHei, sans-serif" font-size="26" font-weight="400" text-anchor="middle" letter-spacing="0">↓</text>
+
+      <rect x="122" y="290" width="292" height="72" fill="#f1c95f" stroke="#231f18" stroke-width="2"/>
+      <text x="268" y="320" fill="#231f18" font-family="SFMono-Regular, Cascadia Code, Liberation Mono, Menlo, monospace" font-size="21" font-weight="700" text-anchor="middle" letter-spacing="0">MoonBit WASM</text>
+      <text x="268" y="344" fill="#695e4c" font-family="SFMono-Regular, Cascadia Code, Liberation Mono, Menlo, monospace" font-size="14" font-weight="400" text-anchor="middle" letter-spacing="0">chars / lines / utf8_bytes</text>
+
+      <text x="28" y="392" fill="#695e4c" font-family="SFMono-Regular, Cascadia Code, Liberation Mono, Menlo, monospace" font-size="12" font-weight="400" text-anchor="start" letter-spacing="1.1">NO DOM / NO NETWORK IMPORT / NO EVAL</text>
+    </g>
+
+
+    </svg>

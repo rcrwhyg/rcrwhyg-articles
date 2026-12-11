@@ -24,3 +24,9 @@
 
 - [Zig 数组、切片与字符串](content/languages/zig/arrays-slices-strings/article.md)
 
+## 项目文章
+
+- [为什么我把个人网站从 Rust + Leptos 迁到 MoonBit](content/projects/rcrwhyg-site/why-migrate-to-moonbit/article.md)
+- [2C2G 上的 MoonBit 全栈站点：本地交叉编译、自动回滚与单份备份](content/projects/rcrwhyg-site/moonbit-site-on-2c2g/article.md)
+- [在浏览器 Worker 中安全运行 MoonBit WASM 工具](content/projects/rcrwhyg-site/moonbit-wasm-tool-sandbox/article.md)
+

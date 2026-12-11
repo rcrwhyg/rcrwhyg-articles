@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" role="img" aria-label="为什么我把个人网站迁移到 MoonBit">
+    <title>为什么我把个人网站迁移到 MoonBit</title>
+
+    <rect width="1920" height="1080" fill="#eaf0e8"/>
+    <defs>
+      <pattern id="grid" width="80" height="80" patternUnits="userSpaceOnUse">
+        <path d="M 80 0 L 0 0 0 80" fill="none" stroke="rgba(24,35,30,0.18)" stroke-width="1"/>
+      </pattern>
+    </defs>
+    <rect width="1920" height="1080" fill="url(#grid)" opacity="0.55"/>
+    <rect x="77" y="54" width="1766" height="972" fill="none" stroke="rgba(24,35,30,0.42)" stroke-width="2"/>
+
+
+    <g transform="translate(96 65) rotate(-5 24 24)">
+      <rect width="48" height="48" fill="none" stroke="#18231e" stroke-width="2"/>
+      <text x="24" y="33.12" fill="#18231e" font-family="Avenir Next, PingFang SC, Hiragino Sans GB, Microsoft YaHei, sans-serif" font-size="27.839999999999996" font-weight="700" text-anchor="middle">R</text>
+    </g>
+    <text x="162" y="89" fill="#18231e" font-family="Avenir Next, PingFang SC, Hiragino Sans GB, Microsoft YaHei, sans-serif" font-size="22" font-weight="700" text-anchor="start" letter-spacing="0">如春日午后阳光</text>
+    <text x="162" y="106.28" fill="#4d5d53" font-family="SFMono-Regular, Cascadia Code, Liberation Mono, Menlo, monospace" font-size="10" font-weight="400" text-anchor="start" letter-spacing="1.6">FIELD NOTE / MOONBIT MIGRATION</text>
+    <text x="1824" y="94.75999999999999" fill="#4d5d53" font-family="SFMono-Regular, Cascadia Code, Liberation Mono, Menlo, monospace" font-size="10" font-weight="400" text-anchor="end" letter-spacing="1.4">NATIVE / JS / WASM</text>
+
+    <text x="96" y="335" fill="#18231e" font-family="Avenir Next, PingFang SC, Hiragino Sans GB, Microsoft YaHei, sans-serif" font-size="92" font-weight="700" text-anchor="start" letter-spacing="0">为什么我把</text>
+    <text x="96" y="434.36" fill="#18231e" font-family="Avenir Next, PingFang SC, Hiragino Sans GB, Microsoft YaHei, sans-serif" font-size="92" font-weight="700" text-anchor="start" letter-spacing="0">个人网站迁移到</text>
+    <text x="96" y="537.4" fill="#1e7650" font-family="Avenir Next, PingFang SC, Hiragino Sans GB, Microsoft YaHei, sans-serif" font-size="112.24" font-weight="700" text-anchor="start" letter-spacing="0">MoonBit</text>
+    <text x="96" y="950" fill="#4d5d53" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Hiragino Sans GB, Microsoft YaHei, sans-serif" font-size="30" font-weight="400" text-anchor="start" letter-spacing="0">一个内容工作台如何跨过 native、JS 和 WASM</text>
+
+    <g transform="translate(1075 259) scale(1.1)">
+      <line x1="0" y1="0" x2="0" y2="400" stroke="#1e7650" stroke-width="4"/>
+      <text x="24" y="22" fill="#4d5d53" font-family="SFMono-Regular, Cascadia Code, Liberation Mono, Menlo, monospace" font-size="12" font-weight="400" text-anchor="start" letter-spacing="1.4">ONE CODEBASE / THREE TARGETS</text>
+
+      <text x="24" y="64" fill="#18231e" font-family="SFMono-Regular, Cascadia Code, Liberation Mono, Menlo, monospace" font-size="22" font-weight="700" text-anchor="start" letter-spacing="0">NATIVE</text>
+      <rect x="190" y="36" width="300" height="48" fill="#7ad3a1" stroke="#18231e" stroke-width="2"/>
+      <text x="340" y="67" fill="#18231e" font-family="SFMono-Regular, Cascadia Code, Liberation Mono, Menlo, monospace" font-size="16" font-weight="700" text-anchor="middle" letter-spacing="0">server + PostgreSQL</text>
+
+      <text x="24" y="140" fill="#18231e" font-family="SFMono-Regular, Cascadia Code, Liberation Mono, Menlo, monospace" font-size="22" font-weight="700" text-anchor="start" letter-spacing="0">JS</text>
+      <rect x="190" y="112" width="300" height="48" fill="#a8c9dc" stroke="#18231e" stroke-width="2"/>
+      <text x="340" y="143" fill="#18231e" font-family="SFMono-Regular, Cascadia Code, Liberation Mono, Menlo, monospace" font-size="16" font-weight="700" text-anchor="middle" letter-spacing="0">SSR + hydration</text>
+
+      <text x="24" y="216" fill="#18231e" font-family="SFMono-Regular, Cascadia Code, Liberation Mono, Menlo, monospace" font-size="22" font-weight="700" text-anchor="start" letter-spacing="0">WASM</text>
+      <rect x="190" y="188" width="300" height="48" fill="#f4cf72" stroke="#18231e" stroke-width="2"/>
+      <text x="340" y="219" fill="#18231e" font-family="SFMono-Regular, Cascadia Code, Liberation Mono, Menlo, monospace" font-size="16" font-weight="700" text-anchor="middle" letter-spacing="0">reviewed browser tools</text>
+
+      <text x="24" y="286" fill="#18231e" font-family="SFMono-Regular, Cascadia Code, Liberation Mono, Menlo, monospace" font-size="22" font-weight="700" text-anchor="start" letter-spacing="0">MOONBIT</text>
+      <rect x="190" y="258" width="300" height="48" fill="#d9e4da" stroke="#18231e" stroke-width="2"/>
+      <text x="340" y="289" fill="#18231e" font-family="SFMono-Regular, Cascadia Code, Liberation Mono, Menlo, monospace" font-size="16" font-weight="700" text-anchor="middle" letter-spacing="0">types + toolchain</text>
+
+      <text x="24" y="370" fill="#4d5d53" font-family="SFMono-Regular, Cascadia Code, Liberation Mono, Menlo, monospace" font-size="13" font-weight="400" text-anchor="start" letter-spacing="0">Caddy</text>
+      <text x="130" y="370" fill="#4d5d53" font-family="SFMono-Regular, Cascadia Code, Liberation Mono, Menlo, monospace" font-size="13" font-weight="400" text-anchor="start" letter-spacing="0">→ native server</text>
+      <text x="320" y="370" fill="#4d5d53" font-family="SFMono-Regular, Cascadia Code, Liberation Mono, Menlo, monospace" font-size="13" font-weight="400" text-anchor="start" letter-spacing="0">→ PostgreSQL</text>
+    </g>
+
+
+  </svg>
